@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Panel</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>🚀 Admin</h2>
+    <a href="#" class="active" onclick="showSection('dashboard', this)">Dashboard</a>
+    <a href="#" onclick="showSection('logs', this)">Logs</a>
+    <a href="#" onclick="showSection('analytics', this)">Analytics</a>
+</div>
+
+<div class="main">
+
+<!-- TOPBAR -->
+<div class="topbar">
+    <!-- HEADER -->
+    <div class="dashboard-header">
+        <h1>📊 Dashboard</h1>
+        <p>Real-time analytics & activity monitoring</p>
+    </div>
+
+    <div class="top-actions">
+        <input type="date" id="date">
+        <button onclick="loadData()">Filter</button>
+
+        <button onclick="downloadExcel()">Excel</button>
+        <button onclick="downloadPDF()">PDF</button>
+
+        <button onclick="toggleMode()">🌙</button>
+        <button onclick="logout()" class="logout-btn">Logout</button>
+    </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section active">
+
+    <!-- CARDS -->
+    <div class="cards">
+
+        <div class="card">
+            <h2 id="totalEntries">0</h2>
+            <p>Total Entries</p>
+        </div>
+
+        <div class="card">
+            <h2 id="uniqueUsers">0</h2>
+            <p>Unique Users</p>
+        </div>
+
+        <div class="card">
+            <h2 id="topMarker">-</h2>
+            <p>Top Marker</p>
+        </div>
+
+        <div class="card">
+            <h2 id="peakHour">-</h2>
+            <p>Peak Hour</p>
+        </div>
+
+        <div class="card">
+            <h2 id="liveCount">0</h2>
+            <p>People Inside</p>
+        </div>
+
+    </div>
+
+    <!-- 🔥 DASHBOARD CHARTS (NEW ROW) -->
+    <div class="dashboard-charts">
+
+        <div class="chart-box">
+            <h3>📊 Hourly Activity</h3>
+            <canvas id="dashHourlyChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>📈 IN vs OUT</h3>
+            <canvas id="dashInOutChart"></canvas>
+        </div>
+
+    </div>
+
+</div>
+<!-- LOGS -->
+<div id="logs" class="section">
+
+    <div class="filters">
+        <input type="text" id="searchInput" placeholder="🔍 Search..." onkeyup="searchTable()">
+
+        <select id="filterMarker">
+            <option value="">All Marker IDs</option>
+        </select>
+
+        <select id="filterAction">
+            <option value="">All Actions</option>
+        </select>
+
+        <button onclick="applyFilters()">Apply</button>
+        <button onclick="resetFilters()">Reset</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Marker ID</th>
+                <th>Action</th>
+                <th>Date</th>
+                <th>Time</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <p id="noData" class="no-data">❌ No Data Found</p>
+
+    <div class="pagination">
+        <button onclick="prevPage()">Prev</button>
+        <span id="pageInfo"></span>
+        <button onclick="nextPage()">Next</button>
+    </div>
+
+</div>
+
+<!-- ANALYTICS -->
+<div id="analytics" class="section">
+
+    <div class="analytics-grid">
+
+        <div class="chart-box">
+            <h3>📊 Hourly Entries</h3>
+            <canvas id="chart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>🥧 Action Distribution</h3>
+            <canvas id="pieChart"></canvas>
+        </div>
+
+        <div class="chart-box full">
+            <h3>📈 Daily Trend</h3>
+            <canvas id="lineChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <h3>📅 Weekly Activity</h3>
+            <canvas id="weeklyChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>🏆 Top Markers</h3>
+            <canvas id="topMarkerChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>⏱ Peak Trend</h3>
+            <canvas id="peakTrendChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <h3>📊 Cumulative Entries</h3>
+            <canvas id="cumulativeChart"></canvas>
+        </div>
+
+        <div class="chart-box full">
+            <h3>🆕 Monthly Trend</h3>
+            <canvas id="monthlyChart"></canvas>
+        </div>
+
+    </div>
+
+</div>
+
+</div>
+
+<!-- 🔔 POPUP -->
+<div id="popup" class="popup"></div>
+
+<script>
+
+let chart, pieChart, lineChart;
+let fullData = [];
+
+let filteredData = [];
+let currentPage = 1;
+let rowsPerPage = 10;
+
+let isFiltered = false;
+let lastEventId = null;
+let dashHourlyChart, dashInOutChart;
+let weeklyChart, topMarkerChart, peakTrendChart, monthlyChart;
+let cumulativeChart;
+
+// AUTO REFRESH
+setInterval(() => {
+    const searchValue = document.getElementById("searchInput").value;
+    const marker = document.getElementById("filterMarker").value;
+    const action = document.getElementById("filterAction").value;
+
+    // ❌ Stop if filtering is active
+    if (searchValue || marker || action) return;
+
+    // ❌ Stop if not on first page
+    if (currentPage !== 1) return;
+
+    loadData();
+
+}, 5000);
+
+// LOGOUT
+function logout() {
+    window.location.href = "/logout";
+}
+
+// SECTION SWITCH
+function showSection(id, el) {
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+
+    document.querySelectorAll(".sidebar a").forEach(a => a.classList.remove("active"));
+    el.classList.add("active");
+}
+
+// LOAD DATA
+function loadData() {
+    const date = document.getElementById("date").value;
+
+    fetch(`/api/logs?date=${date}`)
+    .then(res => res.json())
+    .then(data => {
+
+        fullData = data;
+
+        renderTableWithPagination(data);
+        populateFilters(data);
+        updateLiveCount(data); // 🔥
+        loadDashboardCharts(data);
+
+        let users = new Set();
+        let markerCount = {};
+        let hourCount = {};
+
+        data.forEach(d => {
+            users.add(d.marker_id);
+
+            markerCount[d.marker_id] = (markerCount[d.marker_id] || 0) + 1;
+
+            let hour = new Date(d.timestamp).getHours();
+            hourCount[hour] = (hourCount[hour] || 0) + 1;
+        });
+
+        let topMarker = Object.keys(markerCount).length ?
+            Object.keys(markerCount).reduce((a,b)=> markerCount[a]>markerCount[b]?a:b) : "-";
+
+        let peakHour = Object.keys(hourCount).length ?
+            Object.keys(hourCount).reduce((a,b)=> hourCount[a]>hourCount[b]?a:b) : "-";
+
+        document.getElementById("totalEntries").innerText = data.length;
+        document.getElementById("uniqueUsers").innerText = users.size;
+        document.getElementById("topMarker").innerText = topMarker;
+        document.getElementById("peakHour").innerText = peakHour + ":00";
+    });
+
+    loadAnalytics();
+}
+
+// 🔍 SEARCH
+function searchTable() {
+    const query = document.getElementById("searchInput").value.toLowerCase();
+
+    if (query === "") {
+        isFiltered = false;
+        renderTableWithPagination(fullData);
+        return;
+    }
+
+    isFiltered = true;
+
+    let result = fullData.filter(log =>
+        String(log.marker_id).includes(query) ||
+        String(log.action).toLowerCase().includes(query)
+    );
+
+    renderTableWithPagination(result);
+}
+
+// 📄 PAGINATION
+function renderTableWithPagination(data) {
+    filteredData = data;
+    currentPage = 1;
+    paginateTable();
+}
+
+function paginateTable() {
+
+    const tbody = document.getElementById("tableBody");
+    const noData = document.getElementById("noData");
+
+    tbody.innerHTML = "";
+
+    let start = (currentPage - 1) * rowsPerPage;
+    let end = start + rowsPerPage;
+
+    let pageData = filteredData.slice(start, end);
+
+    if (pageData.length === 0) {
+        noData.style.display = "block";
+    } else {
+        noData.style.display = "none";
+    }
+
+    pageData.forEach(log => {
+        const time = new Date(log.timestamp);
+
+        tbody.innerHTML += `
+        <tr class="fade-row">
+            <td>${log.marker_id}</td>
+            <td>${log.action}</td>
+            <td>${time.toLocaleDateString()}</td>
+            <td>${time.toLocaleTimeString()}</td>
+        </tr>`;
+    });
+
+    document.getElementById("pageInfo").innerText =
+        `Page ${currentPage} / ${Math.ceil(filteredData.length / rowsPerPage) || 1}`;
+}
+
+function nextPage() {
+    if (currentPage < Math.ceil(filteredData.length / rowsPerPage)) {
+        currentPage++;
+        paginateTable();
+    }
+}
+
+function prevPage() {
+    if (currentPage > 1) {
+        currentPage--;
+        paginateTable();
+    }
+}
+
+// 🔥 LIVE COUNT + ALERT
+function animateValue(id, start, end, duration) {
+    let obj = document.getElementById(id);
+    let range = end - start;
+    let startTime = null;
+
+    function step(timestamp) {
+        if (!startTime) startTime = timestamp;
+        let progress = Math.min((timestamp - startTime) / duration, 1);
+        obj.innerText = Math.floor(progress * range + start);
+        if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+}
+
+function showPopup(text, type) {
+    const popup = document.getElementById("popup");
+
+    popup.innerText = text;
+    popup.className = "popup show " + type;
+
+    setTimeout(() => {
+        popup.classList.remove("show");
+    }, 2000);
+}
+
+function playBeep(type) {
+    let url = type === "IN"
+        ? "https://www.soundjay.com/buttons/sounds/button-3.mp3"
+        : "https://www.soundjay.com/buttons/sounds/button-10.mp3";
+
+    new Audio(url).play();
+}
+
+function updateLiveCount(data) {
+
+    // 🔢 LIVE COUNT
+    let count = 0;
+
+    data.forEach(log => {
+        if (log.action === "IN") count++;
+        if (log.action === "OUT") count--;
+    });
+
+    count = Math.max(0, count);
+
+    let current = parseInt(document.getElementById("liveCount").innerText) || 0;
+    animateValue("liveCount", current, count, 500);
+
+    if (data.length === 0) return;
+
+    // ✅ FIND LATEST IN & OUT (GLOBAL)
+    let latestIn = null;
+    let latestOut = null;
+
+    for (let log of data) {
+
+        if (log.action === "IN" && !latestIn) {
+            latestIn = log;
+        }
+
+        if (log.action === "OUT" && !latestOut) {
+            latestOut = log;
+        }
+
+        // stop early if both found
+        if (latestIn && latestOut) break;
+    }
+
+    // 🆔 UNIQUE CHANGE DETECTION
+    let currentId = (latestIn?.id || latestIn?.timestamp || "") +
+                    (latestOut?.id || latestOut?.timestamp || "");
+
+    if (lastEventId === null) {
+        lastEventId = currentId;
+        showCombinedPopup(latestIn, latestOut);
+        return;
+    }
+
+    if (currentId !== lastEventId) {
+        lastEventId = currentId;
+        showCombinedPopup(latestIn, latestOut);
+
+        // 🔊 sound based on latest event
+        let lastAction = data[0].action;
+        playBeep(lastAction);
+    }
+}
+
+function showCombinedPopup(latestIn, latestOut) {
+
+    let popupText = `
+🟢 IN: ${latestIn ? latestIn.marker_id : "-"}
+🔴 OUT: ${latestOut ? latestOut.marker_id : "-"}
+`;
+
+    showPopup(popupText, "green");
+}
+
+// 📊 ANALYTICS
+function loadAnalytics() {
+
+    const date = document.getElementById("date").value;
+
+    fetch(`/api/logs?date=${date}`)
+    .then(res => res.json())
+    .then(data => {
+
+        let hours = Array(24).fill(0);
+        let actions = {};
+        let daily = {};
+
+        data.forEach(log => {
+
+            let d = new Date(log.timestamp);
+            if (isNaN(d)) return;
+
+            hours[d.getHours()]++;
+
+            let a = log.action || "UNKNOWN";
+            actions[a] = (actions[a] || 0) + 1;
+
+            let day = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            daily[day] = (daily[day] || 0) + 1;
+        });
+
+        if (chart) chart.destroy();
+        if (pieChart) pieChart.destroy();
+        if (lineChart) lineChart.destroy();
+
+        chart = new Chart(document.getElementById("chart"), {
+            type: 'bar',
+            data: {
+                labels: [...Array(24).keys()],
+                datasets: [{ label: "Entries per Hour", data: hours }]
+            }
+        });
+
+        pieChart = new Chart(document.getElementById("pieChart"), {
+            type: 'pie',
+            data: {
+                labels: Object.keys(actions),
+                datasets: [{ data: Object.values(actions) }]
+            }
+        });
+
+        let sortedDays = Object.entries(daily)
+            .sort((a,b)=> new Date(a[0]) - new Date(b[0]));
+
+        lineChart = new Chart(document.getElementById("lineChart"), {
+            type: 'line',
+            data: {
+                labels: sortedDays.map(x=>x[0]),
+                datasets: [{
+                    label: "Daily Trend",
+                    data: sortedDays.map(x=>x[1]),
+                    tension: 0.3
+                }]
+            }
+        });
+        // ===== NEW ANALYTICS =====
+
+        let weekly = Array(7).fill(0);
+        let monthly = {};
+        let markerCount = {};
+        let peak = Array(24).fill(0);
+
+        data.forEach(log => {
+
+            let d = new Date(log.timestamp);
+            if (isNaN(d)) return;
+
+            weekly[d.getDay()]++;
+
+            let month = `${d.getFullYear()}-${d.getMonth()+1}`;
+            monthly[month] = (monthly[month] || 0) + 1;
+
+            markerCount[log.marker_id] = (markerCount[log.marker_id] || 0) + 1;
+
+            peak[d.getHours()]++;
+        });
+
+        // destroy old if exist
+        if (weeklyChart) weeklyChart.destroy();
+        if (topMarkerChart) topMarkerChart.destroy();
+        if (peakTrendChart) peakTrendChart.destroy();
+        if (monthlyChart) monthlyChart.destroy();
+
+        // WEEKLY
+        weeklyChart = new Chart(document.getElementById("weeklyChart"), {
+            type: "bar",
+            data: {
+                labels: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
+                datasets: [{
+                    label: "Weekly Activity",
+                    data: weekly
+                }]
+            }
+        });
+
+        // TOP MARKERS
+        let topMarkers = Object.entries(markerCount)
+            .sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+        topMarkerChart = new Chart(document.getElementById("topMarkerChart"), {
+            type: "bar",
+            data: {
+                labels: topMarkers.map(x=>x[0]),
+                datasets: [{
+                    label: "Top Markers",
+                    data: topMarkers.map(x=>x[1])
+                }]
+            }
+        });
+
+        // PEAK TREND
+        peakTrendChart = new Chart(document.getElementById("peakTrendChart"), {
+            type: "line",
+            data: {
+                labels: [...Array(24).keys()],
+                datasets: [{
+                    label: "Peak Activity",
+                    data: peak
+                }]
+            }
+        });
+
+        // MONTHLY
+        monthlyChart = new Chart(document.getElementById("monthlyChart"), {
+            type: "bar",
+            data: {
+                labels: Object.keys(monthly),
+                datasets: [{
+                    label: "Monthly Entries",   
+                    data: Object.values(monthly)
+                }]
+            }
+        });
+
+        // ===== CUMULATIVE TREND =====
+        let sortedLogs = [...data].sort((a,b) =>
+            new Date(a.timestamp) - new Date(b.timestamp)
+        );
+
+        let cumulative = [];
+        let labels = [];
+        let count = 0;
+
+        sortedLogs.forEach(log => {
+            count++;
+            cumulative.push(count);
+
+            let d = new Date(log.timestamp);
+            labels.push(d.toLocaleTimeString());
+        });
+
+        // destroy old
+        if (cumulativeChart) cumulativeChart.destroy();
+
+        // create chart
+        cumulativeChart = new Chart(document.getElementById("cumulativeChart"), {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Total Entries Growth",
+                    data: cumulative,
+                    tension: 0.3
+                }]
+            }
+        });
+
+    });
+}
+
+// FILTERS
+function populateFilters(data) {
+    let markerSet = new Set();
+    let actionSet = new Set();
+
+    data.forEach(d => {
+        markerSet.add(String(d.marker_id));
+        actionSet.add(String(d.action));
+    });
+
+    const markerDropdown = document.getElementById("filterMarker");
+    const actionDropdown = document.getElementById("filterAction");
+
+    markerDropdown.innerHTML = '<option value="">All Marker IDs</option>';
+    actionDropdown.innerHTML = '<option value="">All Actions</option>';
+
+    markerSet.forEach(val => {
+        markerDropdown.innerHTML += `<option value="${val}">${val}</option>`;
+    });
+
+    actionSet.forEach(val => {
+        actionDropdown.innerHTML += `<option value="${val}">${val}</option>`;
+    });
+}
+
+function applyFilters() {
+    isFiltered = true;
+
+    let marker = document.getElementById("filterMarker").value;
+    let action = document.getElementById("filterAction").value;
+
+    let filtered = fullData.filter(log =>
+        (!marker || String(log.marker_id) == marker) &&
+        (!action || String(log.action) == action)
+    );
+
+    renderTableWithPagination(filtered);
+}
+
+function resetFilters() {
+    isFiltered = false;
+
+    document.getElementById("filterMarker").value = "";
+    document.getElementById("filterAction").value = "";
+
+    renderTableWithPagination(fullData);
+}
+
+// DOWNLOAD
+function downloadExcel() {
+    const date = document.getElementById("date").value;
+    window.open(`/download/excel?date=${date}`);
+}
+
+function downloadPDF() {
+    const date = document.getElementById("date").value;
+    window.open(`/download/pdf?date=${date}`);
+}
+
+// MODE
+function toggleMode() {
+    document.body.classList.toggle("light");
+}
+
+function loadDashboardCharts(data) {
+
+    let hours = Array(24).fill(0);
+    let inCount = 0;
+    let outCount = 0;
+
+    data.forEach(log => {
+        let d = new Date(log.timestamp);
+        if (isNaN(d)) return;
+
+        hours[d.getHours()]++;
+
+        if (log.action === "IN") inCount++;
+        if (log.action === "OUT") outCount++;
+    });
+
+    if (dashHourlyChart) dashHourlyChart.destroy();
+    if (dashInOutChart) dashInOutChart.destroy();
+
+    dashHourlyChart = new Chart(document.getElementById("dashHourlyChart"), {
+        type: "bar",
+        data: {
+            labels: [...Array(24).keys()],
+            datasets: [{
+                label: "Hourly Activity",
+                data: hours
+            }]
+        }
+    });
+
+    dashInOutChart = new Chart(document.getElementById("dashInOutChart"), {
+        type: "pie",
+        data: {
+            labels: ["IN", "OUT"],
+            datasets: [{
+                data: [inCount, outCount]
+            }]
+        }
+    });
+}
+
+// INIT
+loadData();
+
+</script>
+
+</body>
+</html>
