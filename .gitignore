@@ -26,12 +26,17 @@ htmlcov/
 .env
 .env.local
 .env.*.local
+!.env.example
 
 # Runtime
 logs/
 uploads/
 !uploads/.gitkeep
 !logs/.gitkeep
+
+# Generated reports
+*.pdf
+*.xlsx
 
 # IDE
 .idea/

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Assets{% endblock %}
+
+{% block content %}
+
+<div class="topbar">
+    <div class="dashboard-header">
+        <h1>Registered Assets</h1>
+        <p>Workshop tools currently registered in the system</p>
+    </div>
+    <div class="top-actions">
+        <a href="{{ url_for('assets.new') }}" class="btn-link">+ Register Asset</a>
+    </div>
+</div>
+
+{% if assets %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Owner</th>
+            <th>Status</th>
+            <th>Last Activity</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for asset in assets %}
+        <tr>
+            <td>{{ asset.asset_id }}</td>
+            <td>{{ asset.name }}</td>
+            <td>{{ asset.category }}</td>
+            <td>{{ asset.owner }}</td>
+            <td>
+                {% if asset.current_status == 'in_storage' %}
+                    <span class="badge badge-in">In Storage</span>
+                {% else %}
+                    <span class="badge badge-out">Checked Out</span>
+                {% endif %}
+            </td>
+            <td>{{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}</td>
+            <td>
+                <a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}">View</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+    <p>No assets registered yet.</p>
+    <a href="{{ url_for('assets.new') }}" class="btn-link">Register your first asset</a>
+</div>
+{% endif %}
+
+{% endblock %}

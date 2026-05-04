@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Edit Asset{% else %}Register Asset{% endif %}{% endblock %}
+
+{% block content %}
+
+<div class="topbar">
+    <div class="dashboard-header">
+        <h1>{% if mode == 'edit' %}Edit Asset #{{ asset.asset_id }}{% else %}Register New Asset{% endif %}</h1>
+        <p>Bind a printed ArUco marker (ID 0–49) to a workshop tool.</p>
+    </div>
+</div>
+
+<form method="POST" class="asset-form">
+
+    <label>
+        Asset ID (ArUco marker ID)
+        <input type="number" name="asset_id" min="0" max="49" required
+               value="{{ asset.asset_id if asset else '' }}"
+               {% if mode == 'edit' %}readonly{% endif %}>
+    </label>
+
+    <label>
+        Name
+        <input type="text" name="name" required maxlength="100"
+               value="{{ asset.name if asset else '' }}">
+    </label>
+
+    <label>
+        Category
+        <select name="category">
+            {% set selected = asset.category if asset else '' %}
+            <option value="Power Tools"   {% if selected == 'Power Tools' %}selected{% endif %}>Power Tools</option>
+            <option value="Hand Tools"    {% if selected == 'Hand Tools' %}selected{% endif %}>Hand Tools</option>
+            <option value="Measuring"     {% if selected == 'Measuring' %}selected{% endif %}>Measuring</option>
+            <option value="Safety"        {% if selected == 'Safety' %}selected{% endif %}>Safety</option>
+            <option value="Other"         {% if selected == 'Other' or not selected %}selected{% endif %}>Other</option>
+        </select>
+    </label>
+
+    <label>
+        Serial Number
+        <input type="text" name="serial_number" maxlength="100"
+               value="{{ asset.serial_number if asset else '' }}">
+    </label>
+
+    <label>
+        Owner / Department
+        <input type="text" name="owner" maxlength="100"
+               value="{{ asset.owner if asset else '' }}">
+    </label>
+
+    <label>
+        Description
+        <textarea name="description" rows="3" maxlength="500">{{ asset.description if asset else '' }}</textarea>
+    </label>
+
+    <label>
+        Notes
+        <textarea name="notes" rows="2" maxlength="500">{{ asset.notes if asset else '' }}</textarea>
+    </label>
+
+    <div class="form-actions">
+        <button type="submit">{% if mode == 'edit' %}Save Changes{% else %}Register Asset{% endif %}</button>
+        <a href="{{ url_for('assets.list_view') }}" class="btn-link btn-cancel">Cancel</a>
+    </div>
+</form>
+
+{% endblock %}

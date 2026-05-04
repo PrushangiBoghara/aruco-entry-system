@@ -1,0 +1,427 @@
+/* ============================================================
+   BASE
+   ============================================================ */
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    background: #0f172a;
+    color: white;
+    min-height: 100vh;
+}
+
+a { color: #60a5fa; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+.sidebar {
+    width: 220px;
+    background: #020617;
+    min-height: 100vh;
+    padding: 20px;
+    flex-shrink: 0;
+}
+
+.sidebar h2 { margin-bottom: 30px; font-size: 18px; }
+
+.sidebar a {
+    display: block;
+    padding: 10px;
+    margin-bottom: 8px;
+    color: #94a3b8;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+.sidebar a.active,
+.sidebar a:hover {
+    background: #22c55e;
+    color: white;
+    text-decoration: none;
+}
+
+.sidebar a.logout-link {
+    margin-top: 30px;
+    color: #f87171;
+}
+.sidebar a.logout-link:hover { background: #ef4444; color: white; }
+
+/* ============================================================
+   MAIN
+   ============================================================ */
+.main {
+    flex: 1;
+    padding: 20px;
+    overflow-x: hidden;
+}
+
+.main-no-sidebar {
+    flex: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ============================================================
+   TOPBAR / HEADER
+   ============================================================ */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.dashboard-header h1 { margin: 0 0 4px 0; }
+.dashboard-header p { margin: 0; color: #94a3b8; font-size: 14px; }
+
+.top-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* ============================================================
+   FORM CONTROLS
+   ============================================================ */
+input, select, textarea {
+    padding: 8px;
+    border-radius: 8px;
+    border: none;
+    font-family: inherit;
+    background: white;
+    color: #0f172a;
+}
+
+textarea { resize: vertical; }
+
+button, .btn-link {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #22c55e;
+    color: white;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    text-decoration: none;
+    display: inline-block;
+}
+
+button:hover, .btn-link:hover {
+    background: #16a34a;
+    text-decoration: none;
+}
+
+.btn-cancel, .btn-cancel:hover { background: #475569; }
+.btn-danger { background: #ef4444; }
+.btn-danger:hover { background: #dc2626; }
+.logout-btn { background: #ef4444; }
+.logout-btn:hover { background: #dc2626; }
+
+/* ============================================================
+   TABS
+   ============================================================ */
+.tabs {
+    display: flex;
+    gap: 4px;
+    margin-top: 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.tab-link {
+    padding: 10px 20px;
+    color: #94a3b8;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+}
+
+.tab-link.active {
+    color: #22c55e;
+    border-bottom-color: #22c55e;
+}
+
+.tab-link:hover { color: white; text-decoration: none; }
+
+/* ============================================================
+   SECTIONS
+   ============================================================ */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+.cards {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.card {
+    flex: 1;
+    min-width: 160px;
+    padding: 20px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+}
+
+.card h2 { margin: 0 0 6px 0; font-size: 28px; }
+.card p { margin: 0; color: #94a3b8; font-size: 13px; }
+
+/* ============================================================
+   TABLES
+   ============================================================ */
+table {
+    width: 100%;
+    margin-top: 20px;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+th, td {
+    padding: 10px;
+    text-align: center;
+}
+
+th { background: #22c55e; }
+tr:nth-child(even) { background: rgba(255,255,255,0.05); }
+
+/* ============================================================
+   CHARTS
+   ============================================================ */
+.chart-box {
+    margin-top: 20px;
+    padding: 15px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+}
+
+.dashboard-charts {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.dashboard-charts .chart-box {
+    flex: 1;
+    min-width: 300px;
+}
+
+.analytics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.chart-box.full { grid-column: span 2; }
+
+canvas { width: 100% !important; height: 250px !important; }
+
+/* ============================================================
+   FILTERS / SEARCH
+   ============================================================ */
+.filters {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+}
+
+.no-data {
+    display: none;
+    text-align: center;
+    margin-top: 10px;
+    color: #ef4444;
+    font-weight: bold;
+}
+
+.muted { color: #64748b; font-style: italic; }
+
+/* ============================================================
+   PAGINATION
+   ============================================================ */
+.pagination {
+    text-align: center;
+    margin-top: 10px;
+}
+
+.pagination button {
+    padding: 6px 12px;
+    margin: 5px;
+    border-radius: 6px;
+    background: #334155;
+}
+
+.pagination button:hover { background: #475569; }
+
+/* ============================================================
+   FADE / POPUP
+   ============================================================ */
+.fade-row { animation: fadeInUp 0.4s ease; }
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.popup {
+    position: fixed;
+    top: 20px;
+    right: -300px;
+    padding: 15px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: bold;
+    transition: 0.5s;
+    z-index: 1000;
+}
+
+.popup.show { right: 20px; }
+.popup.green { background: #22c55e; }
+.popup.red   { background: #ef4444; }
+
+/* ============================================================
+   BADGES (asset status)
+   ============================================================ */
+.badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: bold;
+    color: white;
+}
+
+.badge-in  { background: #22c55e; }
+.badge-out { background: #ef4444; }
+
+/* ============================================================
+   LOGIN PAGE
+   ============================================================ */
+.login-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+}
+
+.login-box {
+    background: rgba(255,255,255,0.05);
+    padding: 40px 30px;
+    border-radius: 12px;
+    width: 320px;
+    text-align: center;
+}
+
+.login-box h2 { margin-bottom: 20px; font-size: 20px; }
+
+.login-box input {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    box-sizing: border-box;
+}
+
+.login-box button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+}
+
+/* ============================================================
+   ASSET FORM / DETAIL
+   ============================================================ */
+.asset-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    max-width: 600px;
+    margin-top: 25px;
+}
+
+.asset-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    color: #94a3b8;
+}
+
+.asset-form input,
+.asset-form select,
+.asset-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.asset-meta {
+    background: rgba(255,255,255,0.05);
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 20px;
+    max-width: 700px;
+}
+
+.meta-row {
+    margin-bottom: 8px;
+    line-height: 1.6;
+}
+
+.meta-row span:first-child {
+    display: inline-block;
+    min-width: 130px;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px;
+    color: #94a3b8;
+}
+
+/* ============================================================
+   FLASH MESSAGES
+   ============================================================ */
+.flash-messages {
+    margin-bottom: 15px;
+}
+
+.flash {
+    padding: 10px 15px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.flash-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-left: 3px solid #22c55e; }
+.flash-error   { background: rgba(239, 68, 68, 0.15); color: #f87171; border-left: 3px solid #ef4444; }
+
+/* ============================================================
+   LIGHT MODE
+   ============================================================ */
+.light                  { background: #f4f6f9; color: #0f172a; }
+.light .sidebar         { background: white; }
+.light .sidebar a       { color: #475569; }
+.light .card            { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.light .chart-box       { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.light table            { background: white; }
+.light tr:nth-child(even) { background: #f8fafc; }
+.light .login-box       { background: white; }
+.light .asset-meta      { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }

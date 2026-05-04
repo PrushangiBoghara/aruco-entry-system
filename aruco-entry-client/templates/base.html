@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Workshop Asset Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+{% if session.get('user') %}
+<div class="sidebar">
+    <h2>Workshop Tracker</h2>
+    <a href="{{ url_for('dashboard.index') }}"
+       class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a>
+    <a href="{{ url_for('assets.list_view') }}"
+       class="{% if request.endpoint and request.endpoint.startswith('assets.') %}active{% endif %}">Assets</a>
+    <a href="{{ url_for('auth.logout') }}" class="logout-link">Logout</a>
+</div>
+{% endif %}
+
+<div class="{% if session.get('user') %}main{% else %}main-no-sidebar{% endif %}">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, msg in messages %}
+                    <div class="flash flash-{{ category }}">{{ msg }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<div class="topbar">
+    <div class="dashboard-header">
+        <h1>Dashboard</h1>
+        <p>Workshop tool checkout / return activity</p>
+    </div>
+
+    <div class="top-actions">
+        <input type="date" id="date">
+        <button onclick="loadData()">Filter</button>
+        <button onclick="downloadExcel()">Excel</button>
+        <button onclick="downloadPDF()">PDF</button>
+        <button onclick="toggleMode()">Mode</button>
+    </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+    <a href="#" class="tab-link active" onclick="showSection('dashboard', this); return false;">Overview</a>
+    <a href="#" class="tab-link" onclick="showSection('logs', this); return false;">Activity Log</a>
+    <a href="#" class="tab-link" onclick="showSection('analytics', this); return false;">Analytics</a>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section active">
+    <div class="cards">
+        <div class="card"><h2 id="totalEntries">0</h2><p>Total Events</p></div>
+        <div class="card"><h2 id="uniqueAssets">0</h2><p>Unique Assets</p></div>
+        <div class="card"><h2 id="topAsset">-</h2><p>Most Active Asset</p></div>
+        <div class="card"><h2 id="peakHour">-</h2><p>Peak Hour</p></div>
+        <div class="card"><h2 id="liveCount">0</h2><p>Currently Checked Out</p></div>
+    </div>
+
+    <div class="dashboard-charts">
+        <div class="chart-box">
+            <h3>Hourly Activity</h3>
+            <canvas id="dashHourlyChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <h3>REMOVED vs RETURNED</h3>
+            <canvas id="dashInOutChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- LOGS -->
+<div id="logs" class="section">
+    <div class="filters">
+        <input type="text" id="searchInput" placeholder="Search..." onkeyup="searchTable()">
+        <select id="filterAsset"><option value="">All Assets</option></select>
+        <select id="filterAction"><option value="">All Actions</option></select>
+        <button onclick="applyFilters()">Apply</button>
+        <button onclick="resetFilters()">Reset</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Asset ID</th>
+                <th>Name</th>
+                <th>Action</th>
+                <th>Date</th>
+                <th>Time</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <p id="noData" class="no-data">No data found</p>
+
+    <div class="pagination">
+        <button onclick="prevPage()">Prev</button>
+        <span id="pageInfo"></span>
+        <button onclick="nextPage()">Next</button>
+    </div>
+</div>
+
+<!-- ANALYTICS -->
+<div id="analytics" class="section">
+    <div class="analytics-grid">
+        <div class="chart-box"><h3>Hourly Events</h3><canvas id="chart"></canvas></div>
+        <div class="chart-box"><h3>Action Distribution</h3><canvas id="pieChart"></canvas></div>
+        <div class="chart-box full"><h3>Daily Trend</h3><canvas id="lineChart"></canvas></div>
+        <div class="chart-box"><h3>Weekly Activity</h3><canvas id="weeklyChart"></canvas></div>
+        <div class="chart-box"><h3>Top Assets</h3><canvas id="topAssetChart"></canvas></div>
+        <div class="chart-box"><h3>Peak Trend</h3><canvas id="peakTrendChart"></canvas></div>
+        <div class="chart-box"><h3>Cumulative Events</h3><canvas id="cumulativeChart"></canvas></div>
+        <div class="chart-box full"><h3>Monthly Trend</h3><canvas id="monthlyChart"></canvas></div>
+    </div>
+</div>
+
+<div id="popup" class="popup"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Asset #{{ asset.asset_id }} — {{ asset.name }}{% endblock %}
+
+{% block content %}
+
+<div class="topbar">
+    <div class="dashboard-header">
+        <h1>{{ asset.name }}</h1>
+        <p>Asset #{{ asset.asset_id }} · {{ asset.category }}</p>
+    </div>
+    <div class="top-actions">
+        <a href="{{ url_for('assets.edit', asset_id=asset.asset_id) }}" class="btn-link">Edit</a>
+        <form method="POST" action="{{ url_for('assets.delete', asset_id=asset.asset_id) }}"
+              style="display:inline" onsubmit="return confirm('Archive this asset?')">
+            <button type="submit" class="btn-danger">Archive</button>
+        </form>
+    </div>
+</div>
+
+<div class="asset-meta">
+    <div class="meta-row">
+        <span>Status:</span>
+        {% if asset.current_status == 'in_storage' %}
+            <span class="badge badge-in">In Storage</span>
+        {% else %}
+            <span class="badge badge-out">Checked Out</span>
+        {% endif %}
+    </div>
+    <div class="meta-row"><span>Owner:</span> {{ asset.owner or '—' }}</div>
+    <div class="meta-row"><span>Serial:</span> {{ asset.serial_number or '—' }}</div>
+    <div class="meta-row"><span>Description:</span> {{ asset.description or '—' }}</div>
+    <div class="meta-row"><span>Notes:</span> {{ asset.notes or '—' }}</div>
+    <div class="meta-row"><span>Registered:</span>
+        {{ asset.registered_at[:16].replace('T', ' ') if asset.registered_at else '—' }}
+    </div>
+    <div class="meta-row"><span>Last activity:</span>
+        {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
+    </div>
+</div>
+
+<h2>Movement History</h2>
+
+{% if history %}
+<table>
+    <thead>
+        <tr>
+            <th>Action</th>
+            <th>Date</th>
+            <th>Time</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for event in history %}
+        <tr>
+            <td>
+                {% if event.action == 'RETURNED' %}
+                    <span class="badge badge-in">RETURNED</span>
+                {% else %}
+                    <span class="badge badge-out">REMOVED</span>
+                {% endif %}
+            </td>
+            <td>{{ event.timestamp[:10] }}</td>
+            <td>{{ event.timestamp[11:19] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty-state">No movement events recorded yet.</p>
+{% endif %}
+
+{% endblock %}
