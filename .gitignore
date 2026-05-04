@@ -1,0 +1,43 @@
+# Claude / AI tooling
+.claude/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Runtime
+logs/
+uploads/
+!uploads/.gitkeep
+!logs/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
