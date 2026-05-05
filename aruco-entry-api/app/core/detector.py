@@ -1,3 +1,4 @@
+import os
 import time
 
 import cv2
@@ -306,6 +307,7 @@ def run_detector(
             if cap is None:
                 # Heartbeat: detector is alive but camera is down
                 hb.write_heartbeat({
+                    "pid": os.getpid(),
                     "camera_status": "offline",
                     "items_checked_out": items_checked_out,
                     "mode": mode,
@@ -350,6 +352,7 @@ def run_detector(
         # Heartbeat (throttled) — camera is healthy and reading frames
         if now - last_heartbeat_at >= HEARTBEAT_INTERVAL:
             hb.write_heartbeat({
+                "pid": os.getpid(),
                 "camera_status": "online",
                 "items_checked_out": items_checked_out,
                 "mode": mode,

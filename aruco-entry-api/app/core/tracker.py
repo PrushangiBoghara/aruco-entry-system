@@ -136,7 +136,7 @@ class PresenceTracker:
             return None
 
         s.last_event_at = now
-        next_is_returned = self._next_returned.get(asset_id, True)
+        next_is_returned = self._next_returned.get(asset_id, False)
         action = ACTION_RETURNED if next_is_returned else ACTION_REMOVED
         self._next_returned[asset_id] = not next_is_returned
         return action

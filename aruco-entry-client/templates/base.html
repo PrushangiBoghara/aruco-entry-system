@@ -46,10 +46,14 @@
     </div>
 
     <div class="sidebar-footer">
-        <div id="detectorStatus" class="detector-status detector-loading"
-             title="Click for details">
-            <span class="detector-dot"></span>
-            <span class="detector-label">Detector…</span>
+        <div class="detector-row">
+            <div id="detectorStatus" class="detector-status detector-loading">
+                <span class="detector-dot"></span>
+                <span class="detector-label">Detector…</span>
+            </div>
+            <button id="detectorCtrlBtn" class="detector-ctrl-btn" style="display:none"
+                    onclick="toggleDetector()" title="">
+            </button>
         </div>
         <div class="logged-in-as">
             Logged in as <strong>{{ session.get('user') }}</strong>
@@ -86,48 +90,107 @@
     });
 })();
 
-// Detector status polling — updates the sidebar status pill every 5s
+// Detector status + Start/Stop control
 (function() {
-    const el = document.getElementById('detectorStatus');
+    const el  = document.getElementById('detectorStatus');
+    const btn = document.getElementById('detectorCtrlBtn');
     if (!el) return;
-    const dot = el.querySelector('.detector-dot');
     const label = el.querySelector('.detector-label');
+    let isOnline = false;
+    let busy = false;
+
+    function applyStatus(d) {
+        el.classList.remove('detector-loading', 'detector-online',
+                            'detector-offline', 'detector-camera-down');
+        let cls, text;
+        if (!d || d.status !== 'online') {
+            cls  = 'detector-offline';
+            text = d && d.last_seen ? 'Detector Stale' : 'Detector Offline';
+            isOnline = false;
+        } else if (d.camera_status === 'offline') {
+            cls  = 'detector-camera-down';
+            text = 'Camera Offline';
+            isOnline = true;
+        } else {
+            cls  = 'detector-online';
+            text = 'Detector Online';
+            isOnline = true;
+        }
+        el.classList.add(cls);
+        label.textContent = text;
+
+        if (btn) {
+            btn.style.display = '';
+            if (isOnline) {
+                btn.textContent = '■ Stop';
+                btn.className = 'detector-ctrl-btn detector-ctrl-stop';
+                btn.title = 'Stop the detector process';
+            } else {
+                btn.textContent = '▶ Start';
+                btn.className = 'detector-ctrl-btn detector-ctrl-start';
+                btn.title = 'Launch the detector in a new window';
+            }
+            btn.disabled = busy;
+        }
+    }
 
     function update() {
+        if (busy) return;
         fetch('/api/health/detector', { credentials: 'same-origin' })
             .then(r => r.ok ? r.json() : null)
-            .then(d => {
-                if (!d) return;
-                el.classList.remove('detector-loading', 'detector-online',
-                                    'detector-offline', 'detector-camera-down');
-                let cls, text, title;
-                if (d.status === 'online' && d.camera_status === 'online') {
-                    cls = 'detector-online';
-                    text = 'Detector Online';
-                    title = `Camera live · last heartbeat ${d.seconds_ago}s ago`;
-                } else if (d.status === 'online' && d.camera_status === 'offline') {
-                    cls = 'detector-camera-down';
-                    text = 'Camera Offline';
-                    title = 'Detector running but camera disconnected — use Manual buttons';
-                } else {
-                    cls = 'detector-offline';
-                    text = d.last_seen ? 'Detector Stale' : 'Detector Offline';
-                    title = d.last_seen
-                        ? `Last heartbeat ${d.seconds_ago}s ago`
-                        : 'Detector has never started — use Manual buttons';
-                }
-                el.classList.add(cls);
-                label.textContent = text;
-                el.title = title;
-            })
-            .catch(() => {
-                el.classList.remove('detector-loading', 'detector-online',
-                                    'detector-camera-down');
-                el.classList.add('detector-offline');
-                label.textContent = 'Detector Offline';
-                el.title = 'Could not reach health endpoint';
-            });
+            .then(d => applyStatus(d))
+            .catch(() => applyStatus(null));
     }
+
+    window.toggleDetector = function() {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        btn.textContent = '…';
+
+        const actionWasOnline = isOnline;   // capture direction before async ops
+        const action = actionWasOnline ? 'stop' : 'start';
+
+        fetch(`/api/health/detector/${action}`, {
+            method: 'POST',
+            credentials: 'same-origin',
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.success) console.warn('Detector control:', res.message);
+        })
+        .catch(() => {})
+        .finally(() => {
+            // Poll every second until status flips (or give up after 15s).
+            // This prevents the Stop button re-enabling while the heartbeat
+            // file still shows a recent timestamp.
+            const expectedOnline = !actionWasOnline;
+            let attempts = 0;
+            const MAX_ATTEMPTS = 15;
+
+            const waitForFlip = setInterval(() => {
+                attempts++;
+                fetch('/api/health/detector', { credentials: 'same-origin' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(d => {
+                        const nowOnline = d && d.status === 'online';
+                        if (nowOnline === expectedOnline || attempts >= MAX_ATTEMPTS) {
+                            clearInterval(waitForFlip);
+                            busy = false;
+                            applyStatus(d);
+                        }
+                        // Status hasn't changed yet — stay disabled, keep polling
+                    })
+                    .catch(() => {
+                        if (attempts >= MAX_ATTEMPTS) {
+                            clearInterval(waitForFlip);
+                            busy = false;
+                            update();
+                        }
+                    });
+            }, 1000);
+        });
+    };
 
     update();
     setInterval(update, 5000);

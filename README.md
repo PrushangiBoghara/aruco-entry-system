@@ -217,10 +217,13 @@ upgraded independently without data loss or coordination protocols.
 ### Request flow
 
 ```
-Browser ──► Flask (Jinja render)            ── HTML
-        ──► Flask /api/logs (PyMongo find)  ── JSON ──► dashboard.js → Chart.js
-        ──► Flask /api/health/detector       ── reads runtime/detector.json
-        ──► Flask /assets/<id>/check-out     ── PyMongo update + insert log
+Browser ──► Flask (Jinja render)                  ── HTML
+        ──► Flask /api/logs (PyMongo find)         ── JSON ──► dashboard.js → Chart.js
+        ──► Flask /api/logs?asset_id=<id>          ── JSON ──► detail page live polling
+        ──► Flask /api/health/detector             ── reads runtime/detector.json
+        ──► Flask /api/health/detector/stop  POST  ── taskkill PID + delete heartbeat
+        ──► Flask /api/health/detector/start POST  ── Popen CREATE_NEW_CONSOLE
+        ──► Flask /assets/<id>/check-out     POST  ── PyMongo update + insert log
 ```
 
 ### Light/dark theming
@@ -331,14 +334,31 @@ filtered views stay correct.
 | **Solution** | Camera is opened **lazily** inside the main loop. If unavailable, an exponential-backoff retry runs (1 s → 1.5 s → ... capped at 30 s) while showing a "CAMERA DISCONNECTED — Reconnecting..." overlay. ESC exits cleanly during retry. When the camera returns, detection resumes seamlessly. Mid-session read failures (>1 s of failed `cap.read()`) trigger a release + reopen. |
 | **Files** | `_try_open_camera()` and main loop in [app/core/detector.py](aruco-entry-api/app/core/detector.py). |
 
-### 10. Audit trail (auto vs manual events)
+### 10. Start / Stop detector from the dashboard
+
+| Aspect | Detail |
+|---|---|
+| **Problem** | Starting or stopping the detector required switching to a separate terminal — disruptive when the detector needs to be toggled during a session. |
+| **Solution** | Sidebar footer shows a **▶ Start** or **■ Stop** button next to the detector status pill. Stop sends `taskkill /F /PID` (Windows) / `SIGTERM` (Linux) to the detector process and immediately deletes the heartbeat file so the UI flips to offline without waiting for the 10-second stale threshold. Start spawns a new console window using `CREATE_NEW_CONSOLE` so the OpenCV camera feed is visible. The button is disabled and shows `…` until the status actually confirms the change (polls every second, gives up after 15 attempts). |
+| **Why CREATE_NEW_CONSOLE** | The project path contains `&` (Demo **&** Assignment), which `cmd.exe` interprets as a command separator. Passing `[python, script]` directly to the Win32 API bypasses the shell and works with any characters in the path. |
+| **Files** | `start_detector()` / `stop_detector()` in [app/core/heartbeat.py](aruco-entry-api/app/core/heartbeat.py), [app/routes/health.py](aruco-entry-api/app/routes/health.py), sidebar JS in [templates/base.html](aruco-entry-client/templates/base.html). |
+
+### 11. Asset detail page — live data without page reload
+
+The asset detail page polls two endpoints every 5 seconds:
+- `GET /api/assets` — checks if `current_status` changed; updates the status badge and Manual Check Out / Return button in place.
+- `GET /api/logs?asset_id=<id>` — checks if the event count changed; re-renders the movement history table with animated row entry.
+
+Last Activity timestamp always refreshes. The DOM is only mutated when data actually changes, so there is no visible flicker.
+
+### 12. Audit trail (auto vs manual events)
 
 Every log entry carries `source: "auto" \| "manual"` and (for manual entries)
 `operator: <username>`. The asset detail page's history table displays a small
 badge on each row: `◉ Auto` or `✎ Manual · <username>`. Lets daily inventory
 reconciliation distinguish camera-detected events from manual overrides.
 
-### 11. Light/dark theme with persistence
+### 13. Light/dark theme with persistence
 
 Default theme is light. Toggle button on the dashboard saves the choice to
 `localStorage`. An inline pre-render script in `base.html` applies the saved
@@ -404,7 +424,8 @@ JSON endpoints return 401 with `{ "error": "Unauthorized" }` when not logged in.
 | POST | `/login` | redirect | Authenticate (form: `username`, `password`) |
 | GET | `/logout` | redirect | Clear session |
 | GET | `/` | HTML | Dashboard |
-| GET | `/api/logs?date=YYYY-MM-DD` | JSON `[{...}]` | Recent log events (date optional) |
+| GET | `/api/logs?date=YYYY-MM-DD` | JSON `[{...}]` | All log events, optional date filter |
+| GET | `/api/logs?asset_id=<id>` | JSON `[{...}]` | Movement history for one asset (used by live polling on the detail page) |
 | GET | `/api/analytics?date=YYYY-MM-DD` | JSON `{hours, counts, unique_assets}` | Aggregates for dashboard cards |
 | GET | `/download/excel?date=YYYY-MM-DD` | `report.xlsx` | Styled Excel report |
 | GET | `/download/pdf?date=YYYY-MM-DD` | `final_report.pdf` | PDF report |
@@ -419,7 +440,9 @@ JSON endpoints return 401 with `{ "error": "Unauthorized" }` when not logged in.
 | POST | `/assets/<id>/return` | redirect | **Manual return** (when camera offline) |
 | GET | `/assets/<id>/marker` | `image/png` | Download printable marker |
 | GET | `/api/assets` | JSON `[{...}]` | All active assets (for live polling) |
-| GET | `/api/health/detector` | JSON | `{ status, camera_status, last_seen, seconds_ago, items_checked_out }` |
+| GET | `/api/health/detector` | JSON | `{ status, camera_status, last_seen, seconds_ago, items_checked_out, pid }` |
+| POST | `/api/health/detector/stop` | JSON `{ success, message }` | Kill the detector process (reads PID from heartbeat, then clears the heartbeat file) |
+| POST | `/api/health/detector/start` | JSON `{ success, message }` | Spawn the detector in a new console window (Windows) or background process (Linux) |
 
 ---
 

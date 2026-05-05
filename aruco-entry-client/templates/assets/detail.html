@@ -30,27 +30,23 @@
 
 <!-- STATUS + MANUAL ACTION BAR -->
 <div class="status-bar">
-    <div class="status-bar-left">
+    <div class="status-bar-left" id="statusBadge">
         {% if asset.current_status == 'in_storage' %}
             <span class="badge badge-in" style="font-size:14px;padding:7px 16px;">In Storage</span>
         {% else %}
             <span class="badge badge-out" style="font-size:14px;padding:7px 16px;">Checked Out</span>
         {% endif %}
     </div>
-    <div class="status-bar-right">
+    <div class="status-bar-right" id="manualActionBtn">
         {% if asset.current_status == 'in_storage' %}
         <form method="POST" action="{{ url_for('assets.manual_check_out', asset_id=asset.asset_id) }}"
               style="display:inline" onsubmit="return confirm('Manually check out {{ asset.name | e }}?\n\nUse this only when the camera detector is unavailable.')">
-            <button type="submit" class="btn btn-ghost" title="Log a manual checkout — use when the camera is offline">
-                ↗ Manual Check Out
-            </button>
+            <button type="submit" class="btn btn-ghost">↗ Manual Check Out</button>
         </form>
         {% else %}
         <form method="POST" action="{{ url_for('assets.manual_return', asset_id=asset.asset_id) }}"
               style="display:inline" onsubmit="return confirm('Manually mark {{ asset.name | e }} as returned?\n\nUse this only when the camera detector is unavailable.')">
-            <button type="submit" class="btn btn-ghost" title="Log a manual return — use when the camera is offline">
-                ↙ Manual Return
-            </button>
+            <button type="submit" class="btn btn-ghost">↙ Manual Return</button>
         </form>
         {% endif %}
     </div>
@@ -82,7 +78,7 @@
     </div>
     <div class="meta-item">
         <span class="meta-label">Last Activity</span>
-        <span class="meta-value">
+        <span class="meta-value" id="lastActivity">
             {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
         </span>
     </div>
@@ -103,13 +99,12 @@
 <!-- MOVEMENT HISTORY -->
 <h2 style="font-size:16px;margin-bottom:14px;color:var(--muted-light);text-transform:uppercase;letter-spacing:.06em;font-weight:700;">
     Movement History
-    <span style="color:var(--muted);font-size:12px;font-weight:400;margin-left:8px;">
+    <span id="historyCount" style="color:var(--muted);font-size:12px;font-weight:400;margin-left:8px;">
         {{ history|length }} event{% if history|length != 1 %}s{% endif %}
     </span>
 </h2>
 
-{% if history %}
-<div class="table-wrap">
+<div class="table-wrap" id="historyWrap">
 <table>
     <thead>
         <tr>
@@ -119,40 +114,40 @@
             <th>Time</th>
         </tr>
     </thead>
-    <tbody>
-        {% for event in history %}
-        <tr class="fade-row">
-            <td>
-                {% if event.action == 'RETURNED' %}
-                    <span class="badge badge-in">RETURNED</span>
-                {% else %}
-                    <span class="badge badge-out">REMOVED</span>
-                {% endif %}
-            </td>
-            <td>
-                {% if event.source == 'manual' %}
-                    <span class="source-badge source-manual" title="Logged manually by {{ event.operator or 'operator' }}">
-                        ✎ Manual{% if event.operator %} · {{ event.operator }}{% endif %}
-                    </span>
-                {% else %}
-                    <span class="source-badge source-auto" title="Detected by camera">
-                        ◉ Auto
-                    </span>
-                {% endif %}
-            </td>
-            <td style="color:var(--muted-light);">{{ event.timestamp[:10] }}</td>
-            <td style="color:var(--muted-light);">{{ event.timestamp[11:19] }}</td>
-        </tr>
-        {% endfor %}
+    <tbody id="historyTbody">
+        {% if history %}
+            {% for event in history %}
+            <tr class="fade-row">
+                <td>
+                    {% if event.action == 'RETURNED' %}
+                        <span class="badge badge-in">RETURNED</span>
+                    {% else %}
+                        <span class="badge badge-out">REMOVED</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if event.source == 'manual' %}
+                        <span class="source-badge source-manual">
+                            ✎ Manual{% if event.operator %} · {{ event.operator }}{% endif %}
+                        </span>
+                    {% else %}
+                        <span class="source-badge source-auto">◉ Auto</span>
+                    {% endif %}
+                </td>
+                <td style="color:var(--muted-light);">{{ event.timestamp[:10] }}</td>
+                <td style="color:var(--muted-light);">{{ event.timestamp[11:19] }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr id="emptyRow">
+                <td colspan="4" style="text-align:center;padding:32px;color:var(--muted);">
+                    No movement events recorded yet.
+                </td>
+            </tr>
+        {% endif %}
     </tbody>
 </table>
 </div>
-{% else %}
-<div class="empty-state">
-    <div class="empty-icon">📋</div>
-    <p>No movement events recorded yet.<br>Run the detector and scan this asset's marker.</p>
-</div>
-{% endif %}
 
 <!-- DELETE CONFIRM DIALOG -->
 <div class="delete-confirm" id="deleteDialog">
@@ -172,8 +167,100 @@
 
 {% block scripts %}
 <script>
+const ASSET_ID = {{ asset.asset_id }};
+const CHECKOUT_URL = "{{ url_for('assets.manual_check_out', asset_id=asset.asset_id) }}";
+const RETURN_URL   = "{{ url_for('assets.manual_return',   asset_id=asset.asset_id) }}";
+const ASSET_NAME   = "{{ asset.name | e }}";
+
+let lastEventCount = {{ history|length }};
+let currentStatus  = "{{ asset.current_status }}";
+
+// ── Helpers ────────────────────────────────────────────────────────────
+
+function badgeHTML(status) {
+    return status === 'in_storage'
+        ? '<span class="badge badge-in" style="font-size:14px;padding:7px 16px;">In Storage</span>'
+        : '<span class="badge badge-out" style="font-size:14px;padding:7px 16px;">Checked Out</span>';
+}
+
+function manualBtnHTML(status) {
+    if (status === 'in_storage') {
+        return `<form method="POST" action="${CHECKOUT_URL}" style="display:inline"
+                    onsubmit="return confirm('Manually check out ${ASSET_NAME}?\\n\\nUse this only when the camera detector is unavailable.')">
+                    <button type="submit" class="btn btn-ghost">↗ Manual Check Out</button>
+                </form>`;
+    }
+    return `<form method="POST" action="${RETURN_URL}" style="display:inline"
+                onsubmit="return confirm('Manually mark ${ASSET_NAME} as returned?\\n\\nUse this only when the camera detector is unavailable.')">
+                <button type="submit" class="btn btn-ghost">↙ Manual Return</button>
+            </form>`;
+}
+
+function sourceBadgeHTML(event) {
+    if (event.source === 'manual') {
+        const who = event.operator ? ` · ${event.operator}` : '';
+        return `<span class="source-badge source-manual">✎ Manual${who}</span>`;
+    }
+    return '<span class="source-badge source-auto">◉ Auto</span>';
+}
+
+function rowHTML(event) {
+    const action = event.action === 'RETURNED'
+        ? '<span class="badge badge-in">RETURNED</span>'
+        : '<span class="badge badge-out">REMOVED</span>';
+    return `<tr class="fade-row">
+        <td>${action}</td>
+        <td>${sourceBadgeHTML(event)}</td>
+        <td style="color:var(--muted-light);">${event.timestamp.substring(0, 10)}</td>
+        <td style="color:var(--muted-light);">${event.timestamp.substring(11, 19)}</td>
+    </tr>`;
+}
+
+// ── Polling ────────────────────────────────────────────────────────────
+
+async function pollAssetDetail() {
+    try {
+        // 1. Asset status + last activity
+        const aRes = await fetch('/api/assets', { credentials: 'same-origin' });
+        if (aRes.ok) {
+            const assets = await aRes.json();
+            const asset  = assets.find(a => a.asset_id === ASSET_ID);
+            if (asset && asset.current_status !== currentStatus) {
+                currentStatus = asset.current_status;
+                document.getElementById('statusBadge').innerHTML    = badgeHTML(currentStatus);
+                document.getElementById('manualActionBtn').innerHTML = manualBtnHTML(currentStatus);
+            }
+            if (asset && asset.last_event_at) {
+                document.getElementById('lastActivity').textContent =
+                    asset.last_event_at.substring(0, 16).replace('T', ' ');
+            }
+        }
+
+        // 2. Movement history
+        const lRes = await fetch(`/api/logs?asset_id=${ASSET_ID}`, { credentials: 'same-origin' });
+        if (lRes.ok) {
+            const logs = await lRes.json();
+            if (logs.length !== lastEventCount) {
+                lastEventCount = logs.length;
+                const count = logs.length;
+                document.getElementById('historyCount').textContent =
+                    `${count} event${count !== 1 ? 's' : ''}`;
+                document.getElementById('historyTbody').innerHTML = count
+                    ? logs.map(rowHTML).join('')
+                    : `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--muted);">
+                            No movement events recorded yet.
+                        </td></tr>`;
+            }
+        }
+    } catch (_) {}
+}
+
+setInterval(pollAssetDetail, 5000);
+
+// ── Delete dialog ──────────────────────────────────────────────────────
+
 function confirmDelete(btn) {
-    const assetId = btn.dataset.assetId;
+    const assetId   = btn.dataset.assetId;
     const assetName = btn.dataset.assetName;
     const deleteUrl = btn.dataset.deleteUrl;
     document.getElementById('deleteDialogMsg').textContent =

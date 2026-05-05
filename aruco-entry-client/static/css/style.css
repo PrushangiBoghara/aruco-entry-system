@@ -250,6 +250,62 @@ h1, h2, h3 { color: var(--text-strong); font-weight: 600; }
 }
 .detector-offline .detector-dot { background: var(--danger); }
 
+/* Detector row: status pill + start/stop button side by side */
+.detector-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.detector-row .detector-status {
+    flex: 1;
+    justify-content: flex-start;
+}
+
+/* Start / Stop button inside sidebar footer */
+.detector-ctrl-btn {
+    flex-shrink: 0;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: background var(--transition), opacity var(--transition);
+    white-space: nowrap;
+}
+
+.detector-ctrl-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.detector-ctrl-stop {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.detector-ctrl-stop:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.30);
+}
+
+.detector-ctrl-start {
+    background: rgba(46, 204, 113, 0.18);
+    color: var(--green);
+    border: 1px solid rgba(46, 204, 113, 0.35);
+}
+
+.detector-ctrl-start:hover:not(:disabled) {
+    background: rgba(46, 204, 113, 0.30);
+}
+
+/* Keep sidebar dark even in light mode for these new elements */
+.light .detector-ctrl-stop  { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+.light .detector-ctrl-start { background: rgba(46, 204, 113, 0.15); color: #16a34a; }
+
 /* Offline-banner shown on the assets list page when detector is unavailable */
 .offline-banner {
     background: rgba(245, 158, 11, 0.08);

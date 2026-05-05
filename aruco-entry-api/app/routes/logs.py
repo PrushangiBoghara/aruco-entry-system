@@ -9,4 +9,10 @@ bp = Blueprint("logs", __name__, url_prefix="/api")
 @login_required
 def get_logs():
     date = request.args.get("date")
+    asset_id = request.args.get("asset_id")
+    if asset_id is not None:
+        try:
+            return jsonify(logs_db.query_logs_for_asset(int(asset_id)))
+        except ValueError:
+            pass
     return jsonify(logs_db.query_logs(date))
