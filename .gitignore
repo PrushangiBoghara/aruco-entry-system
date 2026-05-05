@@ -30,9 +30,12 @@ htmlcov/
 
 # Runtime
 logs/
+*.log
 uploads/
 !uploads/.gitkeep
 !logs/.gitkeep
+aruco-entry-api/generated_markers/
+aruco-entry-api/runtime/
 
 # Generated reports
 *.pdf

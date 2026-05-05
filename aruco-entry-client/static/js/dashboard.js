@@ -26,7 +26,8 @@ setInterval(() => {
 // ------------------------------------------------------------------
 function showSection(id, el) {
     document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-    document.getElementById(id).classList.add("active");
+    const target = document.getElementById(id);
+    if (target) target.classList.add("active");
     document.querySelectorAll(".tab-link").forEach(a => a.classList.remove("active"));
     el.classList.add("active");
 }
@@ -36,7 +37,8 @@ function showSection(id, el) {
 // ------------------------------------------------------------------
 function loadData() {
     const date = document.getElementById("date").value;
-    fetch(`/api/logs?date=${date}`)
+    const url = date ? `/api/logs?date=${encodeURIComponent(date)}` : '/api/logs';
+    fetch(url)
         .then(res => res.json())
         .then(data => {
             fullData = data;
@@ -44,6 +46,7 @@ function loadData() {
             populateFilters(data);
             updateLiveCount(data);
             loadDashboardCharts(data);
+            loadAnalytics(data);
 
             const assets = new Set();
             const assetCount = {};
@@ -68,8 +71,6 @@ function loadData() {
             document.getElementById("topAsset").innerText = topAsset;
             document.getElementById("peakHour").innerText = peakHour === "-" ? "-" : `${peakHour}:00`;
         });
-
-    loadAnalytics();
 }
 
 // ------------------------------------------------------------------
@@ -146,11 +147,17 @@ function populateFilters(data) {
     const assetDropdown = document.getElementById("filterAsset");
     const actionDropdown = document.getElementById("filterAction");
 
+    const prevAsset  = assetDropdown.value;
+    const prevAction = actionDropdown.value;
+
     assetDropdown.innerHTML = '<option value="">All Assets</option>';
     actionDropdown.innerHTML = '<option value="">All Actions</option>';
 
-    assets.forEach(v => assetDropdown.innerHTML += `<option value="${v}">${v}</option>`);
+    assets.forEach(v => assetDropdown.innerHTML  += `<option value="${v}">Asset #${v}</option>`);
     actions.forEach(v => actionDropdown.innerHTML += `<option value="${v}">${v}</option>`);
+
+    if ([...assetDropdown.options].some(o => o.value === prevAsset))   assetDropdown.value  = prevAsset;
+    if ([...actionDropdown.options].some(o => o.value === prevAction)) actionDropdown.value = prevAction;
 }
 
 function applyFilters() {
@@ -244,25 +251,47 @@ function loadDashboardCharts(data) {
     if (dashHourlyChart) dashHourlyChart.destroy();
     if (dashInOutChart) dashInOutChart.destroy();
 
+    const GREEN  = window.GREEN  || '#2ecc71';
+    const CYAN   = window.CYAN   || '#00b4d8';
+    const DANGER = window.DANGER || '#ef4444';
+
     dashHourlyChart = new Chart(document.getElementById("dashHourlyChart"), {
         type: "bar",
-        data: { labels: [...Array(24).keys()], datasets: [{ label: "Hourly Activity", data: hours }] }
+        data: {
+            labels: [...Array(24).keys()].map(h => h + ':00'),
+            datasets: [{
+                label: "Events",
+                data: hours,
+                backgroundColor: CYAN + '55',
+                borderColor: CYAN,
+                borderWidth: 2,
+                borderRadius: 5,
+            }]
+        },
+        options: { plugins: { legend: { display: false } } }
     });
 
     dashInOutChart = new Chart(document.getElementById("dashInOutChart"), {
-        type: "pie",
-        data: { labels: ["REMOVED", "RETURNED"], datasets: [{ data: [removed, returned] }] }
+        type: "doughnut",
+        data: {
+            labels: ["REMOVED", "RETURNED"],
+            datasets: [{
+                data: [removed, returned],
+                backgroundColor: [DANGER + 'bb', GREEN + 'bb'],
+                borderColor: [DANGER, GREEN],
+                borderWidth: 2,
+            }]
+        },
+        options: { cutout: '60%' }
     });
 }
 
 // ------------------------------------------------------------------
 // ANALYTICS
 // ------------------------------------------------------------------
-function loadAnalytics() {
-    const date = document.getElementById("date").value;
-    fetch(`/api/logs?date=${date}`)
-        .then(res => res.json())
-        .then(data => {
+function loadAnalytics(data) {
+    if (!data) return;
+    (function(data) {
             const hours = Array(24).fill(0);
             const actions = {};
             const daily = {};
@@ -280,14 +309,33 @@ function loadAnalytics() {
             if (pieChart) pieChart.destroy();
             if (lineChart) lineChart.destroy();
 
+            const G = window.GREEN  || '#2ecc71';
+            const C = window.CYAN   || '#00b4d8';
+            const D = window.DANGER || '#ef4444';
+
             chart = new Chart(document.getElementById("chart"), {
                 type: "bar",
-                data: { labels: [...Array(24).keys()], datasets: [{ label: "Events per Hour", data: hours }] }
+                data: {
+                    labels: [...Array(24).keys()].map(h => h + ':00'),
+                    datasets: [{
+                        label: "Events per Hour", data: hours,
+                        backgroundColor: G + '44', borderColor: G, borderWidth: 2, borderRadius: 5,
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
 
             pieChart = new Chart(document.getElementById("pieChart"), {
-                type: "pie",
-                data: { labels: Object.keys(actions), datasets: [{ data: Object.values(actions) }] }
+                type: "doughnut",
+                data: {
+                    labels: Object.keys(actions),
+                    datasets: [{
+                        data: Object.values(actions),
+                        backgroundColor: [D + 'bb', G + 'bb', C + 'bb', '#f59e0bbb'],
+                        borderColor: [D, G, C, '#f59e0b'], borderWidth: 2,
+                    }]
+                },
+                options: { cutout: '55%' }
             });
 
             const sortedDays = Object.entries(daily).sort((a, b) => new Date(a[0]) - new Date(b[0]));
@@ -295,7 +343,11 @@ function loadAnalytics() {
                 type: "line",
                 data: {
                     labels: sortedDays.map(x => x[0]),
-                    datasets: [{ label: "Daily Trend", data: sortedDays.map(x => x[1]), tension: 0.3 }]
+                    datasets: [{
+                        label: "Daily Trend", data: sortedDays.map(x => x[1]),
+                        backgroundColor: G + '22', borderColor: G, borderWidth: 2,
+                        tension: 0.4, fill: true, pointBackgroundColor: G, pointRadius: 4,
+                    }]
                 }
             });
 
@@ -324,27 +376,50 @@ function loadAnalytics() {
                 type: "bar",
                 data: {
                     labels: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-                    datasets: [{ label: "Weekly Activity", data: weekly }]
-                }
+                    datasets: [{
+                        label: "Weekly Activity", data: weekly,
+                        backgroundColor: C + '44', borderColor: C, borderWidth: 2, borderRadius: 5,
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
 
             const topAssets = Object.entries(assetCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
             topAssetChart = new Chart(document.getElementById("topAssetChart"), {
                 type: "bar",
                 data: {
-                    labels: topAssets.map(x => x[0]),
-                    datasets: [{ label: "Top Assets", data: topAssets.map(x => x[1]) }]
-                }
+                    labels: topAssets.map(x => `Asset #${x[0]}`),
+                    datasets: [{
+                        label: "Events", data: topAssets.map(x => x[1]),
+                        backgroundColor: G + '55', borderColor: G, borderWidth: 2, borderRadius: 5,
+                    }]
+                },
+                options: { indexAxis: 'y', plugins: { legend: { display: false } } }
             });
 
             peakTrendChart = new Chart(document.getElementById("peakTrendChart"), {
                 type: "line",
-                data: { labels: [...Array(24).keys()], datasets: [{ label: "Peak Activity", data: peak }] }
+                data: {
+                    labels: [...Array(24).keys()].map(h => h + ':00'),
+                    datasets: [{
+                        label: "Peak Activity", data: peak,
+                        backgroundColor: C + '22', borderColor: C, borderWidth: 2,
+                        tension: 0.4, fill: true, pointBackgroundColor: C, pointRadius: 3,
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
 
             monthlyChart = new Chart(document.getElementById("monthlyChart"), {
                 type: "bar",
-                data: { labels: Object.keys(monthly), datasets: [{ label: "Monthly Events", data: Object.values(monthly) }] }
+                data: {
+                    labels: Object.keys(monthly),
+                    datasets: [{
+                        label: "Monthly Events", data: Object.values(monthly),
+                        backgroundColor: G + '44', borderColor: G, borderWidth: 2, borderRadius: 6,
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
 
             const sortedLogs = [...data].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -361,10 +436,17 @@ function loadAnalytics() {
                 type: "line",
                 data: {
                     labels,
-                    datasets: [{ label: "Cumulative Events", data: cumulative, tension: 0.3 }]
-                }
+                    datasets: [{
+                        label: "Cumulative Events", data: cumulative,
+                        backgroundColor: (window.CYAN || '#00b4d8') + '22',
+                        borderColor: window.CYAN || '#00b4d8',
+                        borderWidth: 2, tension: 0.4, fill: true,
+                        pointRadius: 0,
+                    }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
-        });
+    })(data);
 }
 
 // ------------------------------------------------------------------
@@ -382,6 +464,10 @@ function downloadPDF() {
 
 function toggleMode() {
     document.body.classList.toggle("light");
+    try {
+        const isLight = document.body.classList.contains("light");
+        localStorage.setItem("theme", isLight ? "light" : "dark");
+    } catch (e) {}
 }
 
 // ------------------------------------------------------------------

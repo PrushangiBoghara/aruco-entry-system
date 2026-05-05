@@ -1,5 +1,5 @@
 import os
-from flask import Blueprint, render_template, request, redirect, url_for, session, flash
+from flask import Blueprint, render_template, request, redirect, url_for, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 bp = Blueprint("auth", __name__)
@@ -27,8 +27,7 @@ def login():
         if _verify(username, password):
             session["user"] = username
             return redirect(url_for("dashboard.index"))
-        flash("Invalid credentials", "error")
-        return render_template("auth/login.html"), 401
+        return render_template("auth/login.html", error="Invalid username or password."), 401
     return render_template("auth/login.html")
 
 

@@ -2,12 +2,23 @@ from datetime import datetime
 from collections import Counter
 from .client import get_logs_collection
 
+SOURCE_AUTO = "auto"      # Camera-detected event
+SOURCE_MANUAL = "manual"  # Operator-logged event from the dashboard
 
-def log_event(asset_id: int, action: str, asset_name: str | None = None) -> dict:
+
+def log_event(
+    asset_id: int,
+    action: str,
+    asset_name: str | None = None,
+    source: str = SOURCE_AUTO,
+    operator: str | None = None,
+) -> dict:
     doc = {
         "asset_id": asset_id,
         "action": action,
         "asset_name": asset_name,
+        "source": source,
+        "operator": operator,
         "timestamp": datetime.now(),
     }
     get_logs_collection().insert_one(doc)

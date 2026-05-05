@@ -80,3 +80,16 @@ def count_checked_out() -> int:
 
 def asset_id_exists(asset_id: int) -> bool:
     return get_assets_collection().count_documents({"asset_id": asset_id}) > 0
+
+
+def next_available_asset_id(min_id: int = 0, max_id: int = 49) -> int | None:
+    used_ids = set(
+        get_assets_collection().distinct(
+            "asset_id",
+            {"asset_id": {"$gte": min_id, "$lte": max_id}},
+        )
+    )
+    for asset_id in range(min_id, max_id + 1):
+        if asset_id not in used_ids:
+            return asset_id
+    return None

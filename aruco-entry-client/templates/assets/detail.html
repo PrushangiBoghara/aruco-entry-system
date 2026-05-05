@@ -1,57 +1,127 @@
 {% extends "base.html" %}
-{% block title %}Asset #{{ asset.asset_id }} — {{ asset.name }}{% endblock %}
+{% block title %}{{ asset.name }} — Workshop Asset Tracker{% endblock %}
 
 {% block content %}
 
+<a href="{{ url_for('assets.list_view') }}" class="back-link">Back to Assets</a>
+
 <div class="topbar">
-    <div class="dashboard-header">
+    <div class="page-title">
         <h1>{{ asset.name }}</h1>
-        <p>Asset #{{ asset.asset_id }} · {{ asset.category }}</p>
+        <p>Asset #{{ asset.asset_id }} &middot; {{ asset.category }}</p>
     </div>
-    <div class="top-actions">
-        <a href="{{ url_for('assets.edit', asset_id=asset.asset_id) }}" class="btn-link">Edit</a>
-        <form method="POST" action="{{ url_for('assets.delete', asset_id=asset.asset_id) }}"
-              style="display:inline" onsubmit="return confirm('Archive this asset?')">
-            <button type="submit" class="btn-danger">Archive</button>
-        </form>
+    <div class="page-actions">
+        <a href="{{ url_for('assets.download_marker', asset_id=asset.asset_id) }}"
+           class="btn btn-ghost" title="Download printable ArUco marker PNG">
+            ↓ Download Marker
+        </a>
+        <a href="{{ url_for('assets.edit', asset_id=asset.asset_id) }}" class="btn btn-secondary">
+            Edit
+        </a>
+        <button class="btn btn-danger"
+                data-asset-id="{{ asset.asset_id }}"
+                data-asset-name="{{ asset.name | e }}"
+                data-delete-url="{{ url_for('assets.delete', asset_id=asset.asset_id) }}"
+                onclick="confirmDelete(this)">
+            Archive
+        </button>
     </div>
 </div>
 
-<div class="asset-meta">
-    <div class="meta-row">
-        <span>Status:</span>
+<!-- STATUS + MANUAL ACTION BAR -->
+<div class="status-bar">
+    <div class="status-bar-left">
         {% if asset.current_status == 'in_storage' %}
-            <span class="badge badge-in">In Storage</span>
+            <span class="badge badge-in" style="font-size:14px;padding:7px 16px;">In Storage</span>
         {% else %}
-            <span class="badge badge-out">Checked Out</span>
+            <span class="badge badge-out" style="font-size:14px;padding:7px 16px;">Checked Out</span>
         {% endif %}
     </div>
-    <div class="meta-row"><span>Owner:</span> {{ asset.owner or '—' }}</div>
-    <div class="meta-row"><span>Serial:</span> {{ asset.serial_number or '—' }}</div>
-    <div class="meta-row"><span>Description:</span> {{ asset.description or '—' }}</div>
-    <div class="meta-row"><span>Notes:</span> {{ asset.notes or '—' }}</div>
-    <div class="meta-row"><span>Registered:</span>
-        {{ asset.registered_at[:16].replace('T', ' ') if asset.registered_at else '—' }}
-    </div>
-    <div class="meta-row"><span>Last activity:</span>
-        {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
+    <div class="status-bar-right">
+        {% if asset.current_status == 'in_storage' %}
+        <form method="POST" action="{{ url_for('assets.manual_check_out', asset_id=asset.asset_id) }}"
+              style="display:inline" onsubmit="return confirm('Manually check out {{ asset.name | e }}?\n\nUse this only when the camera detector is unavailable.')">
+            <button type="submit" class="btn btn-ghost" title="Log a manual checkout — use when the camera is offline">
+                ↗ Manual Check Out
+            </button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('assets.manual_return', asset_id=asset.asset_id) }}"
+              style="display:inline" onsubmit="return confirm('Manually mark {{ asset.name | e }} as returned?\n\nUse this only when the camera detector is unavailable.')">
+            <button type="submit" class="btn btn-ghost" title="Log a manual return — use when the camera is offline">
+                ↙ Manual Return
+            </button>
+        </form>
+        {% endif %}
     </div>
 </div>
 
-<h2>Movement History</h2>
+<!-- META GRID -->
+<div class="meta-grid">
+    <div class="meta-item">
+        <span class="meta-label">ArUco Marker ID</span>
+        <span class="meta-value">#{{ asset.asset_id }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Category</span>
+        <span class="meta-value">{{ asset.category or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Owner / Department</span>
+        <span class="meta-value">{{ asset.owner or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Serial Number</span>
+        <span class="meta-value">{{ asset.serial_number or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Registered</span>
+        <span class="meta-value">
+            {{ asset.registered_at[:16].replace('T', ' ') if asset.registered_at else '—' }}
+        </span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Last Activity</span>
+        <span class="meta-value">
+            {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
+        </span>
+    </div>
+    {% if asset.description %}
+    <div class="meta-item span-2" style="grid-column:span 2;">
+        <span class="meta-label">Description</span>
+        <span class="meta-value">{{ asset.description }}</span>
+    </div>
+    {% endif %}
+    {% if asset.notes %}
+    <div class="meta-item" style="grid-column:span 2;">
+        <span class="meta-label">Notes</span>
+        <span class="meta-value">{{ asset.notes }}</span>
+    </div>
+    {% endif %}
+</div>
+
+<!-- MOVEMENT HISTORY -->
+<h2 style="font-size:16px;margin-bottom:14px;color:var(--muted-light);text-transform:uppercase;letter-spacing:.06em;font-weight:700;">
+    Movement History
+    <span style="color:var(--muted);font-size:12px;font-weight:400;margin-left:8px;">
+        {{ history|length }} event{% if history|length != 1 %}s{% endif %}
+    </span>
+</h2>
 
 {% if history %}
+<div class="table-wrap">
 <table>
     <thead>
         <tr>
             <th>Action</th>
+            <th>Source</th>
             <th>Date</th>
             <th>Time</th>
         </tr>
     </thead>
     <tbody>
         {% for event in history %}
-        <tr>
+        <tr class="fade-row">
             <td>
                 {% if event.action == 'RETURNED' %}
                     <span class="badge badge-in">RETURNED</span>
@@ -59,14 +129,65 @@
                     <span class="badge badge-out">REMOVED</span>
                 {% endif %}
             </td>
-            <td>{{ event.timestamp[:10] }}</td>
-            <td>{{ event.timestamp[11:19] }}</td>
+            <td>
+                {% if event.source == 'manual' %}
+                    <span class="source-badge source-manual" title="Logged manually by {{ event.operator or 'operator' }}">
+                        ✎ Manual{% if event.operator %} · {{ event.operator }}{% endif %}
+                    </span>
+                {% else %}
+                    <span class="source-badge source-auto" title="Detected by camera">
+                        ◉ Auto
+                    </span>
+                {% endif %}
+            </td>
+            <td style="color:var(--muted-light);">{{ event.timestamp[:10] }}</td>
+            <td style="color:var(--muted-light);">{{ event.timestamp[11:19] }}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
+</div>
 {% else %}
-<p class="empty-state">No movement events recorded yet.</p>
+<div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <p>No movement events recorded yet.<br>Run the detector and scan this asset's marker.</p>
+</div>
 {% endif %}
 
+<!-- DELETE CONFIRM DIALOG -->
+<div class="delete-confirm" id="deleteDialog">
+    <div class="delete-dialog">
+        <h3>Archive Asset?</h3>
+        <p id="deleteDialogMsg">This will hide the asset from the list. Event history is preserved.</p>
+        <div class="delete-dialog-actions">
+            <button class="btn btn-secondary" onclick="closeDeleteDialog()">Cancel</button>
+            <form id="deleteForm" method="POST" style="display:inline;">
+                <button type="submit" class="btn btn-danger">Archive</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmDelete(btn) {
+    const assetId = btn.dataset.assetId;
+    const assetName = btn.dataset.assetName;
+    const deleteUrl = btn.dataset.deleteUrl;
+    document.getElementById('deleteDialogMsg').textContent =
+        `"${assetName}" (Asset #${assetId}) will be archived. Event history is preserved.`;
+    document.getElementById('deleteForm').action = deleteUrl;
+    document.getElementById('deleteDialog').classList.add('visible');
+}
+
+function closeDeleteDialog() {
+    document.getElementById('deleteDialog').classList.remove('visible');
+}
+
+document.getElementById('deleteDialog')?.addEventListener('click', function(e) {
+    if (e.target === this) closeDeleteDialog();
+});
+</script>
 {% endblock %}

@@ -21,6 +21,7 @@ def create_app() -> Flask:
     from .routes.analytics import bp as analytics_bp
     from .routes.reports import bp as reports_bp
     from .routes.assets import bp as assets_bp
+    from .routes.health import bp as health_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -28,5 +29,6 @@ def create_app() -> Flask:
     app.register_blueprint(analytics_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(assets_bp)
+    app.register_blueprint(health_bp)
 
     return app

@@ -1,20 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Assets{% endblock %}
+{% block title %}Assets — Workshop Asset Tracker{% endblock %}
 
 {% block content %}
 
 <div class="topbar">
-    <div class="dashboard-header">
+    <div class="page-title">
         <h1>Registered Assets</h1>
-        <p>Workshop tools currently registered in the system</p>
-    </div>
-    <div class="top-actions">
-        <a href="{{ url_for('assets.new') }}" class="btn-link">+ Register Asset</a>
+        <p>Workshop tools tracked by the ArUco marker system</p>
     </div>
 </div>
 
+<!-- Detector offline banner — auto-shown by JS when /api/health/detector reports offline -->
+<div id="detectorOfflineBanner" class="offline-banner" style="display:none;">
+    <strong>Camera detector is offline.</strong>
+    Use the <em>Manual Check Out / Return</em> buttons on each asset's detail page to log events while the camera is unavailable.
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="Search by name, category, owner…" oninput="filterTable()">
+    <select id="filterStatus" onchange="filterTable()">
+        <option value="">All Statuses</option>
+        <option value="in_storage">In Storage</option>
+        <option value="checked_out">Checked Out</option>
+    </select>
+    <select id="filterCategory" onchange="filterTable()">
+        <option value="">All Categories</option>
+        <option>Power Tools</option>
+        <option>Hand Tools</option>
+        <option>Measuring</option>
+        <option>Safety</option>
+        <option>Other</option>
+    </select>
+    <button class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+    <a href="{{ url_for('assets.new') }}" class="btn filter-bar-end">+ Register Asset</a>
+</div>
+
 {% if assets %}
-<table>
+<div class="table-wrap">
+<table id="assetsTable">
     <thead>
         <tr>
             <th>ID</th>
@@ -23,36 +47,181 @@
             <th>Owner</th>
             <th>Status</th>
             <th>Last Activity</th>
-            <th></th>
+            <th>Marker</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
         {% for asset in assets %}
-        <tr>
-            <td>{{ asset.asset_id }}</td>
-            <td>{{ asset.name }}</td>
-            <td>{{ asset.category }}</td>
-            <td>{{ asset.owner }}</td>
+        <tr id="asset-row-{{ asset.asset_id }}"
+            data-status="{{ asset.current_status }}"
+            data-category="{{ asset.category }}"
+            data-search="{{ asset.name|lower }} {{ asset.category|lower }} {{ asset.owner|lower }}">
+            <td><strong>#{{ asset.asset_id }}</strong></td>
             <td>
+                <a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}"
+                   style="color:var(--text-strong);font-weight:600;">
+                    {{ asset.name }}
+                </a>
+            </td>
+            <td><span style="color:var(--muted-light);">{{ asset.category }}</span></td>
+            <td>{{ asset.owner or '—' }}</td>
+            <td class="status-cell">
                 {% if asset.current_status == 'in_storage' %}
                     <span class="badge badge-in">In Storage</span>
                 {% else %}
                     <span class="badge badge-out">Checked Out</span>
                 {% endif %}
             </td>
-            <td>{{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}</td>
+            <td class="activity-cell" style="color:var(--muted-light);font-size:12.5px;">
+                {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
+            </td>
             <td>
-                <a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}">View</a>
+                <a href="{{ url_for('assets.download_marker', asset_id=asset.asset_id) }}"
+                   class="btn btn-ghost btn-sm" title="Download printable marker">
+                    ↓ Marker
+                </a>
+            </td>
+            <td>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}"
+                       class="btn btn-secondary btn-sm">View</a>
+                    <a href="{{ url_for('assets.edit', asset_id=asset.asset_id) }}"
+                       class="btn btn-secondary btn-sm">Edit</a>
+                    <button class="btn btn-danger btn-sm"
+                            data-asset-id="{{ asset.asset_id }}"
+                            data-asset-name="{{ asset.name | e }}"
+                            data-delete-url="{{ url_for('assets.delete', asset_id=asset.asset_id) }}"
+                            onclick="confirmDelete(this)">
+                        Delete
+                    </button>
+                </div>
             </td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
+</div>
+
+<p id="noResults" class="no-data">No assets match the current filters.</p>
+
 {% else %}
 <div class="empty-state">
+    <div class="empty-icon">⊞</div>
     <p>No assets registered yet.</p>
-    <a href="{{ url_for('assets.new') }}" class="btn-link">Register your first asset</a>
+    <a href="{{ url_for('assets.new') }}" class="btn">Register your first asset</a>
 </div>
 {% endif %}
 
+<!-- DELETE CONFIRM DIALOG -->
+<div class="delete-confirm" id="deleteDialog">
+    <div class="delete-dialog">
+        <h3>Archive Asset?</h3>
+        <p id="deleteDialogMsg">This will hide the asset from the list. Event history is preserved.</p>
+        <div class="delete-dialog-actions">
+            <button class="btn btn-secondary" onclick="closeDeleteDialog()">Cancel</button>
+            <form id="deleteForm" method="POST" style="display:inline;">
+                <button type="submit" class="btn btn-danger">Archive</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmDelete(btn) {
+    const assetId = btn.dataset.assetId;
+    const assetName = btn.dataset.assetName;
+    const deleteUrl = btn.dataset.deleteUrl;
+    document.getElementById('deleteDialogMsg').textContent =
+        `"${assetName}" (Asset #${assetId}) will be archived. Event history is preserved.`;
+    document.getElementById('deleteForm').action = deleteUrl;
+    document.getElementById('deleteDialog').classList.add('visible');
+}
+
+function closeDeleteDialog() {
+    document.getElementById('deleteDialog').classList.remove('visible');
+}
+
+document.getElementById('deleteDialog')?.addEventListener('click', function(e) {
+    if (e.target === this) closeDeleteDialog();
+});
+
+function filterTable() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const status = document.getElementById('filterStatus').value;
+    const category = document.getElementById('filterCategory').value;
+    const rows = document.querySelectorAll('#assetsTable tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+        const matchSearch = !search || row.dataset.search.includes(search);
+        const matchStatus = !status || row.dataset.status === status;
+        const matchCat = !category || row.dataset.category === category;
+        const show = matchSearch && matchStatus && matchCat;
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('noResults').style.display = visible === 0 ? 'block' : 'none';
+}
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterCategory').value = '';
+    filterTable();
+}
+
+// Live status polling — updates badge + last activity without full page reload
+function pollAssetStatuses() {
+    fetch('/api/assets')
+        .then(r => r.json())
+        .then(assets => {
+            assets.forEach(a => {
+                const row = document.getElementById('asset-row-' + a.asset_id);
+                if (!row) return;
+
+                const isIn = a.current_status === 'in_storage';
+                const statusCell = row.querySelector('.status-cell');
+                const activityCell = row.querySelector('.activity-cell');
+
+                // Update badge only if status actually changed
+                if (row.dataset.status !== a.current_status) {
+                    row.dataset.status = a.current_status;
+                    statusCell.innerHTML = isIn
+                        ? '<span class="badge badge-in">In Storage</span>'
+                        : '<span class="badge badge-out">Checked Out</span>';
+                    // Re-apply filter visibility since status changed
+                    filterTable();
+                }
+
+                // Always refresh last activity timestamp
+                if (activityCell) {
+                    activityCell.textContent = a.last_event_at
+                        ? a.last_event_at.substring(0, 16).replace('T', ' ')
+                        : '—';
+                }
+            });
+        })
+        .catch(() => {}); // Silently ignore if server is unreachable
+}
+
+setInterval(pollAssetStatuses, 10000);
+
+// Toggle the "detector offline" banner on this page based on health status
+function pollDetectorBanner() {
+    fetch('/api/health/detector', { credentials: 'same-origin' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+            const banner = document.getElementById('detectorOfflineBanner');
+            if (!banner || !d) return;
+            const showBanner = d.status !== 'online' || d.camera_status !== 'online';
+            banner.style.display = showBanner ? 'block' : 'none';
+        })
+        .catch(() => {});
+}
+pollDetectorBanner();
+setInterval(pollDetectorBanner, 5000);
+</script>
 {% endblock %}
