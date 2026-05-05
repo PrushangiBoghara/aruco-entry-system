@@ -1,3 +1,5 @@
+# venv\Scripts\activate
+# cd aruco_entry_system
 from flask import Flask, render_template, jsonify, request, send_file, session, redirect, url_for
 from pymongo import MongoClient
 from datetime import datetime

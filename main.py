@@ -63,6 +63,7 @@ def draw_banner(frame, text, color):
                 4)
 
 
+
 def main():
     config = load_config()
     cam = config[0]
