@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Workshop Asset Tracker{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<div class="topbar">
+    <div class="page-title">
+        <h1>Dashboard</h1>
+        <p>Workshop tool checkout &amp; return activity</p>
+    </div>
+    <div class="page-actions">
+        <input type="date" id="date" class="control-input">
+        <button onclick="loadData()">Filter</button>
+        <button class="btn btn-ghost" onclick="downloadExcel()">↓ Excel</button>
+        <button class="btn btn-ghost" onclick="downloadPDF()">↓ PDF</button>
+        <button class="btn btn-secondary btn-icon" onclick="toggleMode()" title="Toggle light mode">☀</button>
+    </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+    <a href="#" class="tab-link active" onclick="showSection('sectionDash', this); return false;">Overview</a>
+    <a href="#" class="tab-link" onclick="showSection('sectionLogs', this); return false;">Activity Log</a>
+    <a href="#" class="tab-link" onclick="showSection('sectionAnalytics', this); return false;">Analytics</a>
+</div>
+
+<!-- ======================== OVERVIEW ======================== -->
+<div id="sectionDash" class="section active">
+
+    <div class="cards">
+        <div class="card">
+            <span class="card-icon">⊞</span>
+            <div class="card-value" id="totalEntries">0</div>
+            <div class="card-label">Total Events</div>
+        </div>
+        <div class="card">
+            <span class="card-icon">◈</span>
+            <div class="card-value" id="uniqueAssets">0</div>
+            <div class="card-label">Unique Assets</div>
+        </div>
+        <div class="card">
+            <span class="card-icon">★</span>
+            <div class="card-value" id="topAsset">—</div>
+            <div class="card-label">Most Active</div>
+        </div>
+        <div class="card">
+            <span class="card-icon">◷</span>
+            <div class="card-value" id="peakHour">—</div>
+            <div class="card-label">Peak Hour</div>
+        </div>
+        <div class="card" style="border-color:rgba(239,68,68,0.2);">
+            <span class="card-icon">↗</span>
+            <div class="card-value" id="liveCount" style="color:var(--cyan);">0</div>
+            <div class="card-label">Checked Out Now</div>
+        </div>
+    </div>
+
+    <div class="dashboard-charts">
+        <div class="chart-box">
+            <h3>Hourly Activity</h3>
+            <div class="chart-canvas-wrap"><canvas id="dashHourlyChart"></canvas></div>
+        </div>
+        <div class="chart-box">
+            <h3>Removed vs Returned</h3>
+            <div class="chart-canvas-wrap"><canvas id="dashInOutChart"></canvas></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ======================== LOGS ======================== -->
+<div id="sectionLogs" class="section">
+
+    <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="Search name, action…" oninput="searchTable()">
+        <select id="filterAsset" onchange="applyFilters()">
+            <option value="">All Assets</option>
+        </select>
+        <select id="filterAction" onchange="applyFilters()">
+            <option value="">All Actions</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="resetFilters()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Asset ID</th>
+                <th>Name</th>
+                <th>Action</th>
+                <th>Date</th>
+                <th>Time</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+    </div>
+
+    <p id="noData" class="no-data">No events found for the selected filters.</p>
+
+    <div class="pagination">
+        <button class="btn btn-secondary btn-sm" onclick="prevPage()">← Prev</button>
+        <span id="pageInfo"></span>
+        <button class="btn btn-secondary btn-sm" onclick="nextPage()">Next →</button>
+    </div>
+
+</div>
+
+<!-- ======================== ANALYTICS ======================== -->
+<div id="sectionAnalytics" class="section">
+    <div class="analytics-grid">
+        <div class="chart-box"><h3>Hourly Events</h3>
+            <div class="chart-canvas-wrap"><canvas id="chart"></canvas></div>
+        </div>
+        <div class="chart-box"><h3>Action Distribution</h3>
+            <div class="chart-canvas-wrap"><canvas id="pieChart"></canvas></div>
+        </div>
+        <div class="chart-box full"><h3>Daily Trend</h3>
+            <div class="chart-canvas-wrap tall"><canvas id="lineChart"></canvas></div>
+        </div>
+        <div class="chart-box"><h3>Weekly Activity</h3>
+            <div class="chart-canvas-wrap"><canvas id="weeklyChart"></canvas></div>
+        </div>
+        <div class="chart-box"><h3>Top Assets</h3>
+            <div class="chart-canvas-wrap"><canvas id="topAssetChart"></canvas></div>
+        </div>
+        <div class="chart-box"><h3>Peak Trend</h3>
+            <div class="chart-canvas-wrap"><canvas id="peakTrendChart"></canvas></div>
+        </div>
+        <div class="chart-box"><h3>Cumulative Events</h3>
+            <div class="chart-canvas-wrap"><canvas id="cumulativeChart"></canvas></div>
+        </div>
+        <div class="chart-box full"><h3>Monthly Trend</h3>
+            <div class="chart-canvas-wrap tall"><canvas id="monthlyChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div id="popup" class="popup"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Brand palette — exposed on window so dashboard.js can read them
+window.GREEN  = '#2ecc71';
+window.CYAN   = '#00b4d8';
+window.DANGER = '#ef4444';
+
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+// Crisp rendering on high-DPI (Retina, 4K) displays — match physical pixels
+Chart.defaults.devicePixelRatio = window.devicePixelRatio || 2;
+
+// Make every chart fill its container exactly. The chart-canvas-wrap div
+// gives the chart a fixed height; this lets it use the full width and
+// drop the 2:1 default aspect ratio which was causing the stretched look.
+Chart.defaults.responsive = true;
+Chart.defaults.maintainAspectRatio = false;
+
+function chartDefaults(label, color) {
+    return {
+        label,
+        backgroundColor: color + '33',
+        borderColor: color,
+        borderWidth: 2,
+        borderRadius: 6,
+        tension: 0.35,
+        pointBackgroundColor: color,
+        pointRadius: 3,
+    };
+}
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

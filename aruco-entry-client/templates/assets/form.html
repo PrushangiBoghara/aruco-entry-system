@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'edit' %}Edit Asset{% else %}Register Asset{% endif %} — Workshop Asset Tracker{% endblock %}
+
+{% block content %}
+
+{% if mode == 'edit' %}
+<a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}" class="back-link">Back to Asset</a>
+{% else %}
+<a href="{{ url_for('assets.list_view') }}" class="back-link">Back to Assets</a>
+{% endif %}
+
+<div class="topbar">
+    <div class="page-title">
+        <h1>{% if mode == 'edit' %}Edit Asset #{{ asset.asset_id }}{% else %}Register New Asset{% endif %}</h1>
+        <p>{% if mode == 'edit' %}Update asset details below.{% else %}A printable ArUco marker PNG is generated automatically on registration.{% endif %}</p>
+    </div>
+</div>
+
+<form method="POST" class="form-card" id="assetForm" novalidate>
+
+    <div class="form-section-title">Identification</div>
+    <div class="form-grid">
+
+        <div class="field">
+            <label for="asset_id">Marker ID (0–49) <span class="req">*</span></label>
+            <input type="number" id="asset_id" name="asset_id" min="0" max="49"
+                   value="{{ (asset.asset_id if asset else '') or next_asset_id or '' }}"
+                   {% if mode == 'edit' %}readonly{% endif %}
+                   required>
+            <span class="field-hint">Matches the printed ArUco marker. Auto-assigned if left blank.</span>
+            <span class="field-error" id="err_asset_id">Must be a number between 0 and 49.</span>
+        </div>
+
+        <div class="field">
+            <label for="name">Asset Name <span class="req">*</span></label>
+            <input type="text" id="name" name="name" maxlength="100"
+                   value="{{ asset.name if asset else '' }}"
+                   placeholder="e.g. Bosch Power Drill"
+                   required minlength="2">
+            <span class="field-error" id="err_name">Name is required (at least 2 characters).</span>
+        </div>
+
+        <div class="field">
+            <label for="category">Category <span class="req">*</span></label>
+            <select id="category" name="category" required>
+                {% set sel = asset.category if asset else '' %}
+                <option value="" disabled {% if not sel %}selected{% endif %}>Select a category…</option>
+                {% for cat in ['Power Tools', 'Hand Tools', 'Measuring', 'Safety', 'Other'] %}
+                <option value="{{ cat }}" {% if sel == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+            <span class="field-error" id="err_category">Please select a category.</span>
+        </div>
+
+        <div class="field">
+            <label for="serial_number">Serial Number</label>
+            <input type="text" id="serial_number" name="serial_number" maxlength="100"
+                   value="{{ asset.serial_number if asset else '' }}"
+                   placeholder="e.g. BD-2024-018">
+        </div>
+
+    </div>
+
+    <div class="form-section-title">Ownership</div>
+    <div class="form-grid">
+
+        <div class="field">
+            <label for="owner">Owner / Department</label>
+            <input type="text" id="owner" name="owner" maxlength="100"
+                   value="{{ asset.owner if asset else '' }}"
+                   placeholder="e.g. Workshop A">
+        </div>
+
+        <div class="field span-2">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="2" maxlength="500"
+                      placeholder="Brief description of the tool…">{{ asset.description if asset else '' }}</textarea>
+        </div>
+
+        <div class="field span-2">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes" rows="2" maxlength="500"
+                      placeholder="Any additional notes…">{{ asset.notes if asset else '' }}</textarea>
+        </div>
+
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" id="submitBtn">
+            {% if mode == 'edit' %}Save Changes{% else %}Register Asset + Create Marker{% endif %}
+        </button>
+        {% if mode == 'edit' %}
+        <a href="{{ url_for('assets.detail', asset_id=asset.asset_id) }}" class="btn btn-secondary">Cancel</a>
+        {% else %}
+        <a href="{{ url_for('assets.list_view') }}" class="btn btn-secondary">Cancel</a>
+        {% endif %}
+    </div>
+
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('assetForm').addEventListener('submit', function(e) {
+    let valid = true;
+
+    function showError(fieldId, errId, condition) {
+        const field = document.getElementById(fieldId);
+        const err   = document.getElementById(errId);
+        if (condition) {
+            field.classList.add('error');
+            if (err) err.classList.add('visible');
+            if (valid) { field.focus(); valid = false; }
+        } else {
+            field.classList.remove('error');
+            if (err) err.classList.remove('visible');
+        }
+    }
+
+    const assetIdVal = document.getElementById('asset_id').value.trim();
+    const assetIdNum = parseInt(assetIdVal, 10);
+    showError('asset_id', 'err_asset_id',
+        assetIdVal === '' || isNaN(assetIdNum) || assetIdNum < 0 || assetIdNum > 49);
+
+    const nameVal = document.getElementById('name').value.trim();
+    showError('name', 'err_name', nameVal.length < 2);
+
+    const catVal = document.getElementById('category').value;
+    showError('category', 'err_category', !catVal);
+
+    if (!valid) {
+        e.preventDefault();
+        return;
+    }
+
+    document.getElementById('submitBtn').disabled = true;
+    document.getElementById('submitBtn').textContent = 'Saving…';
+});
+
+['asset_id', 'name', 'category'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function() {
+        this.classList.remove('error');
+        const errEl = document.getElementById('err_' + id);
+        if (errEl) errEl.classList.remove('visible');
+    });
+});
+</script>
+{% endblock %}

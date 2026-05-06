@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.name }} — Workshop Asset Tracker{% endblock %}
+
+{% block content %}
+
+<a href="{{ url_for('assets.list_view') }}" class="back-link">Back to Assets</a>
+
+<div class="topbar">
+    <div class="page-title">
+        <h1>{{ asset.name }}</h1>
+        <p>Asset #{{ asset.asset_id }} &middot; {{ asset.category }}</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('assets.download_marker', asset_id=asset.asset_id) }}"
+           class="btn btn-ghost" title="Download printable ArUco marker PNG">
+            ↓ Download Marker
+        </a>
+        <a href="{{ url_for('assets.edit', asset_id=asset.asset_id) }}" class="btn btn-secondary">
+            Edit
+        </a>
+        <button class="btn btn-danger"
+                data-asset-id="{{ asset.asset_id }}"
+                data-asset-name="{{ asset.name | e }}"
+                data-delete-url="{{ url_for('assets.delete', asset_id=asset.asset_id) }}"
+                onclick="confirmDelete(this)">
+            Archive
+        </button>
+    </div>
+</div>
+
+<!-- STATUS + MANUAL ACTION BAR -->
+<div class="status-bar">
+    <div class="status-bar-left" id="statusBadge">
+        {% if asset.current_status == 'in_storage' %}
+            <span class="badge badge-in" style="font-size:14px;padding:7px 16px;">In Storage</span>
+        {% else %}
+            <span class="badge badge-out" style="font-size:14px;padding:7px 16px;">Checked Out</span>
+        {% endif %}
+    </div>
+    <div class="status-bar-right" id="manualActionBtn">
+        {% if asset.current_status == 'in_storage' %}
+        <form method="POST" action="{{ url_for('assets.manual_check_out', asset_id=asset.asset_id) }}"
+              style="display:inline" onsubmit="return confirm('Manually check out {{ asset.name | e }}?\n\nUse this only when the camera detector is unavailable.')">
+            <button type="submit" class="btn btn-ghost">↗ Manual Check Out</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('assets.manual_return', asset_id=asset.asset_id) }}"
+              style="display:inline" onsubmit="return confirm('Manually mark {{ asset.name | e }} as returned?\n\nUse this only when the camera detector is unavailable.')">
+            <button type="submit" class="btn btn-ghost">↙ Manual Return</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- META GRID -->
+<div class="meta-grid">
+    <div class="meta-item">
+        <span class="meta-label">ArUco Marker ID</span>
+        <span class="meta-value">#{{ asset.asset_id }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Category</span>
+        <span class="meta-value">{{ asset.category or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Owner / Department</span>
+        <span class="meta-value">{{ asset.owner or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Serial Number</span>
+        <span class="meta-value">{{ asset.serial_number or '—' }}</span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Registered</span>
+        <span class="meta-value">
+            {{ asset.registered_at[:16].replace('T', ' ') if asset.registered_at else '—' }}
+        </span>
+    </div>
+    <div class="meta-item">
+        <span class="meta-label">Last Activity</span>
+        <span class="meta-value" id="lastActivity">
+            {{ asset.last_event_at[:16].replace('T', ' ') if asset.last_event_at else '—' }}
+        </span>
+    </div>
+    {% if asset.description %}
+    <div class="meta-item span-2" style="grid-column:span 2;">
+        <span class="meta-label">Description</span>
+        <span class="meta-value">{{ asset.description }}</span>
+    </div>
+    {% endif %}
+    {% if asset.notes %}
+    <div class="meta-item" style="grid-column:span 2;">
+        <span class="meta-label">Notes</span>
+        <span class="meta-value">{{ asset.notes }}</span>
+    </div>
+    {% endif %}
+</div>
+
+<!-- MOVEMENT HISTORY -->
+<h2 style="font-size:16px;margin-bottom:14px;color:var(--muted-light);text-transform:uppercase;letter-spacing:.06em;font-weight:700;">
+    Movement History
+    <span id="historyCount" style="color:var(--muted);font-size:12px;font-weight:400;margin-left:8px;">
+        {{ history|length }} event{% if history|length != 1 %}s{% endif %}
+    </span>
+</h2>
+
+<div class="table-wrap" id="historyWrap">
+<table>
+    <thead>
+        <tr>
+            <th>Action</th>
+            <th>Source</th>
+            <th>Date</th>
+            <th>Time</th>
+        </tr>
+    </thead>
+    <tbody id="historyTbody">
+        {% if history %}
+            {% for event in history %}
+            <tr class="fade-row">
+                <td>
+                    {% if event.action == 'RETURNED' %}
+                        <span class="badge badge-in">RETURNED</span>
+                    {% else %}
+                        <span class="badge badge-out">REMOVED</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if event.source == 'manual' %}
+                        <span class="source-badge source-manual">
+                            ✎ Manual{% if event.operator %} · {{ event.operator }}{% endif %}
+                        </span>
+                    {% else %}
+                        <span class="source-badge source-auto">◉ Auto</span>
+                    {% endif %}
+                </td>
+                <td style="color:var(--muted-light);">{{ event.timestamp[:10] }}</td>
+                <td style="color:var(--muted-light);">{{ event.timestamp[11:19] }}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr id="emptyRow">
+                <td colspan="4" style="text-align:center;padding:32px;color:var(--muted);">
+                    No movement events recorded yet.
+                </td>
+            </tr>
+        {% endif %}
+    </tbody>
+</table>
+</div>
+
+<!-- DELETE CONFIRM DIALOG -->
+<div class="delete-confirm" id="deleteDialog">
+    <div class="delete-dialog">
+        <h3>Archive Asset?</h3>
+        <p id="deleteDialogMsg">This will hide the asset from the list. Event history is preserved.</p>
+        <div class="delete-dialog-actions">
+            <button class="btn btn-secondary" onclick="closeDeleteDialog()">Cancel</button>
+            <form id="deleteForm" method="POST" style="display:inline;">
+                <button type="submit" class="btn btn-danger">Archive</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ASSET_ID = {{ asset.asset_id }};
+const CHECKOUT_URL = "{{ url_for('assets.manual_check_out', asset_id=asset.asset_id) }}";
+const RETURN_URL   = "{{ url_for('assets.manual_return',   asset_id=asset.asset_id) }}";
+const ASSET_NAME   = "{{ asset.name | e }}";
+
+let lastEventCount = {{ history|length }};
+let currentStatus  = "{{ asset.current_status }}";
+
+// ── Helpers ────────────────────────────────────────────────────────────
+
+function badgeHTML(status) {
+    return status === 'in_storage'
+        ? '<span class="badge badge-in" style="font-size:14px;padding:7px 16px;">In Storage</span>'
+        : '<span class="badge badge-out" style="font-size:14px;padding:7px 16px;">Checked Out</span>';
+}
+
+function manualBtnHTML(status) {
+    if (status === 'in_storage') {
+        return `<form method="POST" action="${CHECKOUT_URL}" style="display:inline"
+                    onsubmit="return confirm('Manually check out ${ASSET_NAME}?\\n\\nUse this only when the camera detector is unavailable.')">
+                    <button type="submit" class="btn btn-ghost">↗ Manual Check Out</button>
+                </form>`;
+    }
+    return `<form method="POST" action="${RETURN_URL}" style="display:inline"
+                onsubmit="return confirm('Manually mark ${ASSET_NAME} as returned?\\n\\nUse this only when the camera detector is unavailable.')">
+                <button type="submit" class="btn btn-ghost">↙ Manual Return</button>
+            </form>`;
+}
+
+function sourceBadgeHTML(event) {
+    if (event.source === 'manual') {
+        const who = event.operator ? ` · ${event.operator}` : '';
+        return `<span class="source-badge source-manual">✎ Manual${who}</span>`;
+    }
+    return '<span class="source-badge source-auto">◉ Auto</span>';
+}
+
+function rowHTML(event) {
+    const action = event.action === 'RETURNED'
+        ? '<span class="badge badge-in">RETURNED</span>'
+        : '<span class="badge badge-out">REMOVED</span>';
+    return `<tr class="fade-row">
+        <td>${action}</td>
+        <td>${sourceBadgeHTML(event)}</td>
+        <td style="color:var(--muted-light);">${event.timestamp.substring(0, 10)}</td>
+        <td style="color:var(--muted-light);">${event.timestamp.substring(11, 19)}</td>
+    </tr>`;
+}
+
+// ── Polling ────────────────────────────────────────────────────────────
+
+async function pollAssetDetail() {
+    try {
+        // 1. Asset status + last activity
+        const aRes = await fetch('/api/assets', { credentials: 'same-origin' });
+        if (aRes.ok) {
+            const assets = await aRes.json();
+            const asset  = assets.find(a => a.asset_id === ASSET_ID);
+            if (asset && asset.current_status !== currentStatus) {
+                currentStatus = asset.current_status;
+                document.getElementById('statusBadge').innerHTML    = badgeHTML(currentStatus);
+                document.getElementById('manualActionBtn').innerHTML = manualBtnHTML(currentStatus);
+            }
+            if (asset && asset.last_event_at) {
+                document.getElementById('lastActivity').textContent =
+                    asset.last_event_at.substring(0, 16).replace('T', ' ');
+            }
+        }
+
+        // 2. Movement history
+        const lRes = await fetch(`/api/logs?asset_id=${ASSET_ID}`, { credentials: 'same-origin' });
+        if (lRes.ok) {
+            const logs = await lRes.json();
+            if (logs.length !== lastEventCount) {
+                lastEventCount = logs.length;
+                const count = logs.length;
+                document.getElementById('historyCount').textContent =
+                    `${count} event${count !== 1 ? 's' : ''}`;
+                document.getElementById('historyTbody').innerHTML = count
+                    ? logs.map(rowHTML).join('')
+                    : `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--muted);">
+                            No movement events recorded yet.
+                        </td></tr>`;
+            }
+        }
+    } catch (_) {}
+}
+
+setInterval(pollAssetDetail, 5000);
+
+// ── Delete dialog ──────────────────────────────────────────────────────
+
+function confirmDelete(btn) {
+    const assetId   = btn.dataset.assetId;
+    const assetName = btn.dataset.assetName;
+    const deleteUrl = btn.dataset.deleteUrl;
+    document.getElementById('deleteDialogMsg').textContent =
+        `"${assetName}" (Asset #${assetId}) will be archived. Event history is preserved.`;
+    document.getElementById('deleteForm').action = deleteUrl;
+    document.getElementById('deleteDialog').classList.add('visible');
+}
+
+function closeDeleteDialog() {
+    document.getElementById('deleteDialog').classList.remove('visible');
+}
+
+document.getElementById('deleteDialog')?.addEventListener('click', function(e) {
+    if (e.target === this) closeDeleteDialog();
+});
+</script>
+{% endblock %}

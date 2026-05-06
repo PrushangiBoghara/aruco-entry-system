@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Workshop Asset Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="light">
+<script>
+    // Apply persisted theme before any content paints. Default = light.
+    // Removes the light class only if user previously toggled to dark.
+    try {
+        if (localStorage.getItem('theme') === 'dark') {
+            document.body.classList.remove('light');
+        }
+    } catch (e) {}
+</script>
+
+{% if session.get('user') %}
+<nav class="sidebar">
+    <div class="sidebar-logo">
+        <img src="{{ url_for('static', filename='images/LOGO.png') }}" alt="Logo">
+        <div class="sidebar-logo-text">
+            <span class="sidebar-logo-title">Asset Tracker</span>
+            <span class="sidebar-logo-sub">Workshop Tools</span>
+        </div>
+    </div>
+
+    <div class="sidebar-nav">
+        <a href="{{ url_for('dashboard.index') }}"
+           class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+            <span class="nav-icon">▦</span> Dashboard
+        </a>
+        <a href="{{ url_for('assets.list_view') }}"
+           class="{% if request.endpoint and request.endpoint.startswith('assets.') %}active{% endif %}">
+            <span class="nav-icon">⊞</span> Assets
+        </a>
+
+        <div class="nav-divider"></div>
+
+        <a href="{{ url_for('auth.logout') }}" class="nav-logout">
+            <span class="nav-icon">↩</span> Logout
+        </a>
+    </div>
+
+    <div class="sidebar-footer">
+        <div class="detector-row">
+            <div id="detectorStatus" class="detector-status detector-loading">
+                <span class="detector-dot"></span>
+                <span class="detector-label">Detector…</span>
+            </div>
+            <button id="detectorCtrlBtn" class="detector-ctrl-btn" style="display:none"
+                    onclick="toggleDetector()" title="">
+            </button>
+        </div>
+        <div class="logged-in-as">
+            Logged in as <strong>{{ session.get('user') }}</strong>
+        </div>
+    </div>
+</nav>
+{% endif %}
+
+<div class="{% if session.get('user') %}main{% else %}main-full{% endif %}">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container" id="flashContainer">
+            {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}" onclick="this.remove()">{{ msg }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</div>
+
+<script>
+(function() {
+    const container = document.getElementById('flashContainer');
+    if (!container) return;
+    const toasts = container.querySelectorAll('.flash');
+    toasts.forEach((t, i) => {
+        setTimeout(() => {
+            t.classList.add('fade-out');
+            setTimeout(() => t.remove(), 300);
+        }, 3500 + i * 400);
+    });
+})();
+
+// Detector status + Start/Stop control
+(function() {
+    const el  = document.getElementById('detectorStatus');
+    const btn = document.getElementById('detectorCtrlBtn');
+    if (!el) return;
+    const label = el.querySelector('.detector-label');
+    let isOnline = false;
+    let busy = false;
+
+    function applyStatus(d) {
+        el.classList.remove('detector-loading', 'detector-online',
+                            'detector-offline', 'detector-camera-down');
+        let cls, text;
+        if (!d || d.status !== 'online') {
+            cls  = 'detector-offline';
+            text = d && d.last_seen ? 'Detector Stale' : 'Detector Offline';
+            isOnline = false;
+        } else if (d.camera_status === 'offline') {
+            cls  = 'detector-camera-down';
+            text = 'Camera Offline';
+            isOnline = true;
+        } else {
+            cls  = 'detector-online';
+            text = 'Detector Online';
+            isOnline = true;
+        }
+        el.classList.add(cls);
+        label.textContent = text;
+
+        if (btn) {
+            btn.style.display = '';
+            if (isOnline) {
+                btn.textContent = '■ Stop';
+                btn.className = 'detector-ctrl-btn detector-ctrl-stop';
+                btn.title = 'Stop the detector process';
+            } else {
+                btn.textContent = '▶ Start';
+                btn.className = 'detector-ctrl-btn detector-ctrl-start';
+                btn.title = 'Launch the detector in a new window';
+            }
+            btn.disabled = busy;
+        }
+    }
+
+    function update() {
+        if (busy) return;
+        fetch('/api/health/detector', { credentials: 'same-origin' })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => applyStatus(d))
+            .catch(() => applyStatus(null));
+    }
+
+    window.toggleDetector = function() {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        btn.textContent = '…';
+
+        const actionWasOnline = isOnline;   // capture direction before async ops
+        const action = actionWasOnline ? 'stop' : 'start';
+
+        fetch(`/api/health/detector/${action}`, {
+            method: 'POST',
+            credentials: 'same-origin',
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.success) console.warn('Detector control:', res.message);
+        })
+        .catch(() => {})
+        .finally(() => {
+            // Poll every second until status flips (or give up after 15s).
+            // This prevents the Stop button re-enabling while the heartbeat
+            // file still shows a recent timestamp.
+            const expectedOnline = !actionWasOnline;
+            let attempts = 0;
+            const MAX_ATTEMPTS = 15;
+
+            const waitForFlip = setInterval(() => {
+                attempts++;
+                fetch('/api/health/detector', { credentials: 'same-origin' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(d => {
+                        const nowOnline = d && d.status === 'online';
+                        if (nowOnline === expectedOnline || attempts >= MAX_ATTEMPTS) {
+                            clearInterval(waitForFlip);
+                            busy = false;
+                            applyStatus(d);
+                        }
+                        // Status hasn't changed yet — stay disabled, keep polling
+                    })
+                    .catch(() => {
+                        if (attempts >= MAX_ATTEMPTS) {
+                            clearInterval(waitForFlip);
+                            busy = false;
+                            update();
+                        }
+                    });
+            }, 1000);
+        });
+    };
+
+    update();
+    setInterval(update, 5000);
+})();
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,51 @@
+# Claude / AI tooling
+.claude/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Runtime
+logs/
+*.log
+uploads/
+!uploads/.gitkeep
+!logs/.gitkeep
+aruco-entry-api/generated_markers/
+aruco-entry-api/runtime/
+
+# Generated reports
+*.pdf
+*.xlsx
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
