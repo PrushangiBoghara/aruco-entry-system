@@ -16,7 +16,8 @@ fallback for when the camera is offline.
 
 ```powershell
 # 1. Clone or open the project
-cd aruco-entry-system\aruco-entry-api
+cd aruco_entry_system
+cd aruco-entry-api
 
 # 2. Set up environment (one-time)
 python -m venv .venv
@@ -40,7 +41,10 @@ cd aruco-entry-api
 copy .env.example .env
 powershell -ExecutionPolicy Bypass -File .\scripts\run_all.ps1
 ```
-
+# push code
+git add .
+git commit -m "updated files"
+git push
 ---
 
 ## Table of Contents
@@ -97,7 +101,7 @@ Out / Return** buttons on each asset page. Every event is tagged `auto` or
 │   │   OpenCV)        │    RETURNED)        │   └ system_state    │   │
 │   └────────┬─────────┘                     └──────────┬──────────┘   │
 │            │ heartbeat file                           │              │
-│            ▼ (every 3s)                               │ reads        │
+│            ▼ (every 3s)                               │ reads        │0
 │   ┌──────────────────┐                                ▼              │
 │   │ runtime/         │              ┌─────────────────────────────┐  │
 │   │ detector.json    │◄─────────────│  Flask backend              │  │
